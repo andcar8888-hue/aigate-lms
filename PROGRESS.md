@@ -101,7 +101,13 @@ Tracks phase-by-phase progress per `CLAUDE.md` section 8. Updated after each com
       Package" renders with the exact strikethrough/discount/badge from CLAUDE.md section
       4; confirmed Courses/Categories show the same graceful WP-unreachable state as the
       public pages rather than crashing, both on list and on a failed create submission.
-- [ ] **Phase 6 — WhatsApp floating button + logged-out Enroll redirect.**
+- [x] **Phase 6 — WhatsApp floating button + logged-out Enroll redirect.** Floating
+      bottom-right WhatsApp chat button added in `Layout.tsx`, so it's on every page
+      (public, student, and admin) — verified in-browser on Home, Login, and at mobile
+      width, correct `wa.me` link target. The logged-out "Enroll Now" -> WhatsApp redirect
+      itself was already built and verified back in Phase 3 (pulled forward onto the
+      course card CTA rather than leaving it dead until this phase), so there was nothing
+      left to build there.
 - [ ] **Phase 7 — Security hardening + performance pass.**
 - [ ] **Phase 8 — CI/CD pipeline to Hostinger + first deploy.**
 
