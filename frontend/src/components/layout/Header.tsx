@@ -25,6 +25,11 @@ export default function Header() {
               Dashboard
             </NavLink>
           )}
+          {user?.role === 'admin' && (
+            <NavLink to="/admin" className={navLinkClass}>
+              Admin
+            </NavLink>
+          )}
           <NavLink to="/contact" className={navLinkClass}>
             Contact
           </NavLink>

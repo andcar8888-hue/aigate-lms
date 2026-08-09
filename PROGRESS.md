@@ -87,7 +87,20 @@ Tracks phase-by-phase progress per `CLAUDE.md` section 8. Updated after each com
       real public course-landing/detail page (CLAUDE.md section 3 lists one, but it isn't
       assigned to any phase in section 8) — `get()` is admin-oriented for now, reused by
       Phase 5's edit form.
-- [ ] **Phase 5 — Admin dashboard.**
+- [x] **Phase 5 — Admin dashboard.** `/admin/*` nested routes behind `AdminRoute` (redirects
+      non-admins to `/dashboard`, unauthenticated visitors to `/login` — verified both
+      in-browser with a real student account) + `AdminLayout` sidebar. Overview page with
+      stat cards (users/courses/announcements/pricing counts, courses card degrading to
+      "Unavailable" when WP is unreachable rather than showing a broken 0). Full CRUD UI
+      for Users (role assignment, self-delete disabled), Announcements, Pricing Packages
+      (cents ⇄ display-currency conversion verified round-trips correctly through the edit
+      form), Master Prompt Collection, Categories, and Courses (title/description/status/
+      category checkboxes/YouTube video ID). All six verified end-to-end in-browser: created
+      a user and an announcement through the admin UI and confirmed the announcement
+      appeared on the student dashboard immediately: confirmed the seeded "All-in-One
+      Package" renders with the exact strikethrough/discount/badge from CLAUDE.md section
+      4; confirmed Courses/Categories show the same graceful WP-unreachable state as the
+      public pages rather than crashing, both on list and on a failed create submission.
 - [ ] **Phase 6 — WhatsApp floating button + logged-out Enroll redirect.**
 - [ ] **Phase 7 — Security hardening + performance pass.**
 - [ ] **Phase 8 — CI/CD pipeline to Hostinger + first deploy.**

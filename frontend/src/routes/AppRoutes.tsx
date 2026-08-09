@@ -6,6 +6,15 @@ import StudentDashboardPage from '../pages/StudentDashboardPage';
 import CoursePlayerPage from '../pages/CoursePlayerPage';
 import ProfilePage from '../pages/ProfilePage';
 import ProtectedRoute from '../components/ProtectedRoute';
+import AdminRoute from '../components/AdminRoute';
+import AdminLayout from '../components/admin/AdminLayout';
+import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
+import AdminUsersPage from '../pages/admin/AdminUsersPage';
+import AdminCoursesPage from '../pages/admin/AdminCoursesPage';
+import AdminCategoriesPage from '../pages/admin/AdminCategoriesPage';
+import AdminAnnouncementsPage from '../pages/admin/AdminAnnouncementsPage';
+import AdminPricingPage from '../pages/admin/AdminPricingPage';
+import AdminPromptCollectionPage from '../pages/admin/AdminPromptCollectionPage';
 
 export default function AppRoutes() {
   return (
@@ -37,6 +46,23 @@ export default function AppRoutes() {
           </ProtectedRoute>
         }
       />
+
+      <Route
+        path="/admin"
+        element={
+          <AdminRoute>
+            <AdminLayout />
+          </AdminRoute>
+        }
+      >
+        <Route index element={<AdminDashboardPage />} />
+        <Route path="users" element={<AdminUsersPage />} />
+        <Route path="courses" element={<AdminCoursesPage />} />
+        <Route path="categories" element={<AdminCategoriesPage />} />
+        <Route path="announcements" element={<AdminAnnouncementsPage />} />
+        <Route path="pricing" element={<AdminPricingPage />} />
+        <Route path="prompt-collection" element={<AdminPromptCollectionPage />} />
+      </Route>
     </Routes>
   );
 }
