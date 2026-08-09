@@ -41,8 +41,25 @@ Tracks phase-by-phase progress per `CLAUDE.md` section 8. Updated after each com
       install steps. Node-side proxy routes (`/api/courses`, `/api/categories`) cache
       reads for 60s and invalidate on writes. All of the above tested end-to-end against
       a local Postgres instance, not just typechecked.
-- [ ] **Phase 3 — Frontend core.** Routing, layout shell, design system, Home/Login/Contact
-      pages.
+- [x] **Phase 3 — Frontend core.** Router + layout shell (sticky header with auth-aware
+      nav, footer). `AuthContext`/`useAuth`: access token kept in memory only (never
+      localStorage) with the httpOnly refresh cookie silently restoring the session on
+      page load. Home page: hero, course grid wired to `GET /api/courses` (loading
+      skeleton / graceful "check back soon" error state / empty state — verified all
+      three in-browser), placeholder testimonials (flagged for replacement before
+      launch). Login page: email/password, honeypot field, reCAPTCHA v3 hook that
+      degrades to a dev placeholder token when `VITE_RECAPTCHA_SITE_KEY` is unset,
+      mirroring the backend's dev bypass. Contact page: WhatsApp link only — no fake
+      contact form, since there's no backend endpoint for one. Pulled the "Enroll Now" ->
+      WhatsApp redirect forward from Phase 6 onto the course card CTA itself, since a
+      dead button on the course grid would look broken; Phase 6 now only needs the
+      floating chat button. Fixed a Phase 2 bug caught while building this: `/api/courses`
+      and `/api/categories` list reads required auth, which contradicts CLAUDE.md section
+      3 (the Home page course grid must be visible to logged-out visitors — that's the
+      whole reason the WhatsApp redirect exists). Split into public `listPublic`
+      (published only) and admin-only `listAdmin` (all statuses, for Phase 5). Full flow
+      (login, logout, session restore, course grid error state) verified in-browser, not
+      just typechecked.
 - [ ] **Phase 4 — Student dashboard + secure video player.**
 - [ ] **Phase 5 — Admin dashboard.**
 - [ ] **Phase 6 — WhatsApp floating button + logged-out Enroll redirect.**

@@ -1,0 +1,52 @@
+import { Link, NavLink } from 'react-router-dom';
+import { useAuth } from '../../hooks/useAuth';
+
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `text-sm font-medium transition-colors ${
+    isActive ? 'text-brand-700' : 'text-slate-600 hover:text-brand-700'
+  }`;
+
+export default function Header() {
+  const { user, logout } = useAuth();
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Link to="/" className="text-lg font-bold tracking-tight text-slate-900">
+          AiGate <span className="text-brand-600">Academy</span>
+        </Link>
+
+        <nav className="hidden items-center gap-8 sm:flex">
+          <NavLink to="/" end className={navLinkClass}>
+            Home
+          </NavLink>
+          <NavLink to="/contact" className={navLinkClass}>
+            Contact
+          </NavLink>
+        </nav>
+
+        <div className="flex items-center gap-4">
+          {user ? (
+            <>
+              <span className="hidden text-sm text-slate-600 sm:inline">Hi, {user.name}</span>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                Log out
+              </button>
+            </>
+          ) : (
+            <Link
+              to="/login"
+              className="rounded-md bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
+            >
+              Login
+            </Link>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

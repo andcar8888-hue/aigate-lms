@@ -17,15 +17,26 @@ const courseSchema = z.object({
 
 const updateCourseSchema = courseSchema.partial();
 
-export async function list(_req: Request, res: Response) {
+async function getAllCourses(): Promise<bridge.WpCourse[]> {
   const cached = coursesCache.get(CACHE_KEY);
-  if (cached) {
-    res.json({ courses: cached, cached: true });
-    return;
-  }
+  if (cached) return cached;
   const courses = await bridge.listCourses();
   coursesCache.set(CACHE_KEY, courses);
-  res.json({ courses, cached: false });
+  return courses;
+}
+
+// Public — the Home page course grid must be visible to logged-out visitors
+// (that's the whole reason "Enroll Now" needs to detect logged-out state,
+// per CLAUDE.md section 3). Only published courses are shown here.
+export async function listPublic(_req: Request, res: Response) {
+  const courses = (await getAllCourses()).filter((c) => c.status === 'publish');
+  res.json({ courses });
+}
+
+// Admin — every status (draft, pending, private, publish), for the course
+// management UI in Phase 5.
+export async function listAdmin(_req: Request, res: Response) {
+  res.json({ courses: await getAllCourses() });
 }
 
 export async function get(req: Request, res: Response) {
