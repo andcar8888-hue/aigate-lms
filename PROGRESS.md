@@ -191,29 +191,40 @@ the exact expected message: `Certificate request: I've completed "Beginner – A
 Generation" at AiGate Academy and would like to request my certificate.` Also confirmed the
 migration didn't touch the existing 2 courses / 4 lessons. Both apps typecheck/build clean.
 
-## Feature — 2026-08-10: Home page hero redesign
+## Feature — 2026-08-10: Home page hero redesign (two iterations)
 
 Owner pasted a shadcn/Next.js component (dark 3D hero with an interactive Spline scene,
 `@splinetool/react-spline`, framer-motion, a `components/ui` shadcn setup) as a "template" for
-the hero section, alongside an explicit instruction that directly contradicted it: white
+the hero section, alongside an instruction that initially read as contradicting it: white
 background, green/yellow accents. This project has none of shadcn/Next.js/Spline/framer-motion
 — it's plain Vite + React + Tailwind. Rather than bolting on an unrelated framework and a heavy
-3D dependency to build something the owner's own color instruction ruled out, flagged the
-conflict and asked how to proceed; owner chose to keep the two-column layout idea (headline
-left, visual right) but rebuild it in the site's actual white/green/gold branding with no new
-dependencies.
+3D dependency, flagged the conflict and asked how to proceed.
 
-What this took: `HomePage.tsx`'s hero section only. Left column: eyebrow badge, headline,
-description, the same two CTAs as before (unchanged copy/links). Right column: a white card
-holding the crest logo, with two soft blurred gradient circles (`brand-200`/`accent-200`,
-`blur-3xl`) behind it for depth — a plain-CSS stand-in for the pasted template's mouse-tracking
-Spotlight effect — plus two floating stat chips ("100% Practical projects", "Certificate On
-completion") that reinforce real site content (the certificate feature above) rather than
-placeholder copy. Zero new npm packages.
+**First pass**: owner chose to keep the two-column layout idea (headline left, visual right) but
+rebuild it on a white section background — a white card holding the crest logo with two soft
+blurred gradient circles behind it, plus floating stat chips, zero new dependencies.
 
-Verified in-browser at both desktop and mobile widths — mobile stacks the two columns cleanly;
-the floating chips (positioned absolutely) are hidden below `sm` to avoid overlapping on narrow
-screens. Frontend builds clean.
+**Follow-up**: owner clarified further — build the hero *structurally* like the pasted template
+(the dark card + mouse-tracking spotlight glow), just swap the template's black for emerald
+green, keeping the site's real headline/description/buttons instead of the demo's placeholder
+"Interactive 3D" copy. Rebuilt again: the hero is now one large rounded card
+(`bg-gradient-to-br from-brand-900 to-brand-800`) sitting on the white page, replicating the
+pasted demo's structure (Card + Spotlight + split content) without adding any of its
+dependencies — the mouse-tracking spotlight glow is a ~15-line `onMouseMove` handler computing
+cursor position relative to the card and rendering a `radial-gradient` at that point (a
+plain-CSS/React equivalent of the `ibelick/spotlight` package, no framer-motion needed). Left
+side: gold "AI-POWERED LEARNING" badge, white/light-green gradient-text headline, light
+description text, a white "Browse Courses" button (inverted from the site's usual
+`bg-brand-600`, since brand-600 would have low contrast against this now-dark card) and an
+outlined "Contact Us" button. Right side: the crest logo with a soft gold glow behind it,
+replacing the demo's Spline scene. Rest of the page (courses grid, testimonials, header, footer)
+is untouched and stays white, per the original instruction — only the hero card itself went
+dark emerald.
+
+Verified in-browser at desktop and mobile widths (mobile stacks the card's two halves), and
+confirmed the spotlight's `onMouseMove` handler updates the gradient position on real mouse
+events (dispatched a synthetic `mousemove` and read back the computed inline style). Frontend
+builds and lints clean. Zero new npm packages across both iterations.
 
 ## Open questions — status
 
