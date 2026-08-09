@@ -31,7 +31,18 @@ cp .env.example .env               # backend + shared secrets
 cp frontend/.env.example frontend/.env
 
 # fill in .env and frontend/.env with real values (never commit these)
+
+createdb aigate_lms                # or point DATABASE_URL at an existing one
+npm run db:migrate --workspace backend
+npm run db:seed --workspace backend   # bootstraps the first admin, if ADMIN_SEED_* is set
 ```
+
+### WordPress companion plugin
+
+Tutor LMS Free doesn't expose course/category writes over REST, so course/category CRUD
+goes through a small companion plugin — see
+[`wp-plugin/aigate-course-bridge/README.md`](./wp-plugin/aigate-course-bridge/README.md)
+for install steps (done by the site owner in wp-admin, not by Claude Code).
 
 ## Development
 

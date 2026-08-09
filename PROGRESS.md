@@ -25,9 +25,22 @@ Tracks phase-by-phase progress per `CLAUDE.md` section 8. Updated after each com
       ESLint/Prettier, Tailwind configured (placeholder palette), React Router + React
       Query wired in, Express app skeleton with helmet/cors/health check, `.env.example`
       files (root + frontend), `.gitignore` hardened, `/assets/brand/` scaffolded.
-- [ ] **Phase 2 — Backend core.** Auth (JWT + single-session + reCAPTCHA verify), DB
-      schema/migrations, WP/Tutor LMS REST client wrapper, CRUD for
-      users/courses/categories/announcements/pricing.
+- [x] **Phase 2 — Backend core.** JWT access+refresh auth with single-active-session
+      enforcement (verified end-to-end: old device's token 401s the instant a new login
+      happens), login rate limiting + honeypot + reCAPTCHA v3 verification (dev bypass
+      when `RECAPTCHA_SECRET_KEY` is unset and `NODE_ENV !== production`). PostgreSQL
+      schema + migration runner (`npm run db:migrate`) for users, pricing_packages,
+      announcements, prompt_collection_items; seed script bootstraps the first admin +
+      the "All-in-One Package" pricing row. Admin-only CRUD for users, pricing packages,
+      announcements, and the Master Prompt Collection placeholder. Switched Express to
+      v5 (auto-forwards rejected promises from async handlers to error middleware — with
+      every controller written as `async`, v4 would've required wrapping each one).
+      WP/Tutor course+category CRUD implemented against a companion WP plugin
+      (`wp-plugin/aigate-course-bridge/`) rather than guessing at Tutor Free's REST
+      surface, since it's confirmed limited — see that plugin's README for the owner's
+      install steps. Node-side proxy routes (`/api/courses`, `/api/categories`) cache
+      reads for 60s and invalidate on writes. All of the above tested end-to-end against
+      a local Postgres instance, not just typechecked.
 - [ ] **Phase 3 — Frontend core.** Routing, layout shell, design system, Home/Login/Contact
       pages.
 - [ ] **Phase 4 — Student dashboard + secure video player.**
@@ -40,6 +53,17 @@ Tracks phase-by-phase progress per `CLAUDE.md` section 8. Updated after each com
 
 - Backend DB choice: PostgreSQL (per `.env.example` `DATABASE_URL`) — decided in Phase 1
   scaffold since data shape (users, sessions, pricing packages, announcements) is
-  relational; confirm this still holds at the start of Phase 2.
+  relational.
 - Rotate the WordPress admin password (flagged in `README-START-HERE.md` step 6) if not
   already done — it was shared in chat prior to this project starting.
+- **Owner action needed before courses/categories work end-to-end**: install
+  `wp-plugin/aigate-course-bridge/` on the live site and set `WP_APP_USER` /
+  `WP_APP_PASSWORD` in `.env` (see that plugin's README). Not done by Claude Code — per
+  CLAUDE.md, wp-admin is never logged into directly. Until then `/api/courses` and
+  `/api/categories` will fail with a 500 from the WP call, by design (verified locally —
+  the error surfaces cleanly rather than hanging, it isn't silently swallowed).
+- Local dev Postgres: created a `aigate_lms_dev` database via the Homebrew
+  `postgresql@16` service already running on this machine to test Phase 2 end-to-end
+  (login, single-session invalidation, all CRUD routes). `.env` (gitignored) points at
+  it with placeholder-strength secrets — fine for local dev, must be replaced before any
+  real deployment.
