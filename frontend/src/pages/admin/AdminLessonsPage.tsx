@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, toUploadUrl } from '../../lib/apiClient';
 import { extractYoutubeId } from '../../lib/youtube';
-import { uploadLessonImage, uploadLessonPdf } from '../../lib/uploads';
+import { uploadImage, uploadLessonPdf } from '../../lib/uploads';
 import { useAdminLessons, type LessonInput } from '../../hooks/admin/useAdminLessons';
 import {
   dangerBtnClass,
@@ -85,7 +85,7 @@ export default function AdminLessonsPage() {
     setImageUploading(true);
     setError(null);
     try {
-      const url = await uploadLessonImage(file);
+      const url = await uploadImage(file);
       setForm((f) => ({ ...f, featuredImage: url }));
     } catch {
       setError('Image upload failed — please try again.');

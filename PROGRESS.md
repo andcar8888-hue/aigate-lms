@@ -4,9 +4,9 @@ Tracks phase-by-phase progress per `CLAUDE.md` section 8. Updated after each com
 
 **All 8 phases are built and committed.** The codebase is feature-complete against the brief.
 What's left is entirely on the owner's side — see "Owner action items" below — not further
-building: providing the logo/brand colors, confirming the Master Prompt Collection's real
-shape, and doing the one-time Hostinger + GitHub secrets setup in `DEPLOYMENT.md` before the
-CI/CD pipeline can actually deploy.
+building: confirming the Master Prompt Collection's real shape, and doing the one-time
+Hostinger + GitHub secrets setup in `DEPLOYMENT.md` before the CI/CD pipeline can actually
+deploy. (Logo/brand colors were provided and applied 2026-08-10 — see the Rebrand entry below.)
 
 ## Architecture change — 2026-08-10: courses moved off WordPress entirely
 
@@ -105,6 +105,57 @@ This supersedes the "one course = one YouTube video" model described in the Phas
 Phase 5 entries below — `courses.video_id` and the old course-level `/video-session` and
 `/progress` endpoints no longer exist.
 
+## Rebrand — 2026-08-10: logo, brand colors, course featured image, contact info
+
+The owner supplied the real logo (`frontend/src/assets/brand/logo.png`, a green/gold crest)
+and asked for it to replace the placeholder blue theme sitewide, plus a course-level cover
+image (distinct from each lesson's own image) and real contact details.
+
+What this took:
+- **Colors sampled directly from the logo pixels**, not guessed: decoded the PNG in a small
+  Python script and took the two dominant non-white/non-black colors — `#02490F` (deep forest
+  green) and `#C8AF04` (mustard gold). Built full 50–950 Tailwind scales off each
+  (`frontend/tailwind.config.js` → `theme.extend.colors.brand` / `.accent`), replacing the
+  placeholder blue palette in the one place the whole app reads color from. Because every
+  component already referenced `brand-*` classes (never raw hex), the new palette propagated
+  sitewide with no per-component changes needed for buttons/links/active-nav/focus rings —
+  confirmed by grepping for every `bg-brand-*`/`text-brand-*` usage first, rather than assuming.
+  Found and fixed the few spots that had drifted onto hardcoded `slate-900`/`slate-700` instead
+  of the brand palette (the logged-in "Start Learning" course-card CTA, the lesson PDF/Link
+  attachment buttons) and gave the "Limited Time Offer" pricing badge (previously plain table
+  text) an actual `accent-100`/`accent-800` badge treatment — the one deliberate use of gold as
+  a highlight color rather than a primary one, per the brief.
+- **Logo usage**: added to the header (paired with the "AiGate Academy" wordmark, since the
+  crest alone is illegible at 40px — the text carries legibility, the crest carries brand
+  recognition) and the footer, both via a plain `<img>` import (Vite hashes/optimizes it into
+  the build automatically).
+- **Course featured image** — new, purely additive `courses.featured_image` column
+  (migration `013_course_featured_image.sql`, nullable `ALTER TABLE ... ADD COLUMN`, no drops).
+  The pre-existing `courses.thumbnail` column was already dead (never settable through any API
+  path, always `null`) — left untouched rather than dropped, since the brief was explicit about
+  this being additive-only; `featured_image` is simply what the API now reads/writes instead.
+  Wired through `course.repository.ts` (create/update), the zod schema in
+  `courses.controller.ts`, and reused the exact upload pattern lessons already established
+  (`POST /api/uploads/image` → relative path → `toUploadUrl()` on render) rather than building a
+  parallel one. Renders on the admin course form (new upload field), the home page course grid
+  and student dashboard (`CourseCard.tsx`), and at the top of the course landing page
+  (`CourseDetailPage.tsx`) — visually distinct from the lesson thumbnails listed below it.
+- **Contact info**: `VITE_WHATSAPP_NUMBER`/`WHATSAPP_NUMBER` were already correctly set to
+  `94711019770` in both `.env` files from Phase 6 — nothing to change there. The contact email
+  (`aigateacademy@gmail.com`) was genuinely new — no placeholder existed anywhere to replace —
+  added as a `mailto:` link on the Contact page (next to the WhatsApp CTA) and in the footer.
+
+Verified end-to-end after the migration: `SELECT count(*)` on `courses`/`lessons` before and
+after running the new migration confirmed the same 2 courses / 4 lessons survived untouched;
+re-checked in the admin panel that both courses' titles, statuses, and lesson counts were
+unchanged. Then, in-browser as the admin: uploaded a real featured image to a course and
+confirmed it appeared on the home page course card and the course landing page; visually
+checked Home, Login, Contact, course landing, student dashboard (via the "Start Learning" CTA
+color fix), and the Admin Overview/Courses/Pricing pages for consistent green/gold/white
+styling. Frontend and backend both typecheck/build clean.
+
+Open question #4 below is now resolved by this work.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel
@@ -114,12 +165,13 @@ Phase 5 entries below — `courses.video_id` and the old course-level `/video-se
 3. **"Master Prompt Collection"** — Not yet decided by owner. Building as its own
    placeholder content model (title, description, list of items) for now; will revisit
    before Phase 5 admin UI is finalized.
-4. **Logo / brand colors** — Not yet added. `/assets/brand/` is scaffolded and ready to
-   receive the logo file. Tailwind is using a placeholder blue palette
-   (`frontend/tailwind.config.js` → `theme.extend.colors.brand`) until real hex codes
-   are confirmed.
+4. ~~**Logo / brand colors**~~ — Resolved 2026-08-10. Logo lives at
+   `frontend/src/assets/brand/logo.png`; brand green (`#02490F`) and accent gold (`#C8AF04`)
+   were sampled directly from it — see the Rebrand entry above.
 5. **WhatsApp number** — `+94711019770`. Stored as `WHATSAPP_NUMBER` in `.env.example`
    (root) — used for the logged-out "Enroll Now" redirect (Phase 6).
+6. **Contact email** — `aigateacademy@gmail.com`. Added 2026-08-10 to the Contact page and
+   footer — see the Rebrand entry above.
 
 ## Phase status
 
@@ -265,16 +317,18 @@ done. What's left, in rough priority order:
    `DEPLOYMENT.md` for the full one-time checklist (hPanel Node.js App, SSH keys, database,
    GitHub secrets/variables). The workflow itself is done and tested locally; only the live
    credentials are missing.
-2. **Logo + brand hex colors** — drop the file in `/assets/brand/`; Tailwind is currently on a
-   placeholder blue palette (`frontend/tailwind.config.js` → `theme.extend.colors.brand`).
-3. **Confirm the Master Prompt Collection's real content shape** (open question #3) — currently
+2. **Confirm the Master Prompt Collection's real content shape** (open question #3) — currently
    a generic title/content/category placeholder model.
-4. **Rotate the WordPress admin password** (flagged in `README-START-HERE.md` step 6) if not
+3. **Rotate the WordPress admin password** (flagged in `README-START-HERE.md` step 6) if not
    already done — it was shared in chat prior to this project starting. Still worth doing even
    though the app no longer connects to WordPress, since it was shared as a live credential.
-5. Once courses exist with real content, revisit whether a genuine public course-landing page
+4. Once courses exist with real content, revisit whether a genuine public course-landing page
    is still needed (see the Phase 4 entry above — `GET /api/courses/:id` is admin-oriented for
    now) and replace the placeholder testimonials on the Home page before launch.
+5. The pre-existing `courses.thumbnail` column (dead since before this session — never set by
+   any API path) is still in the schema, now sitting alongside the new, actually-used
+   `courses.featured_image` column. Harmless, but worth a cleanup migration to drop it whenever
+   convenient.
 
 ## Notes for next session
 

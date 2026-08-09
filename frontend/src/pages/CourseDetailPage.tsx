@@ -27,7 +27,14 @@ export default function CourseDetailPage() {
 
       {courseQuery.data && (
         <div className="mt-4">
-          <h1 className="text-2xl font-bold text-slate-900">{courseQuery.data.title}</h1>
+          {courseQuery.data.featured_image && (
+            <img
+              src={toUploadUrl(courseQuery.data.featured_image)}
+              alt=""
+              className="aspect-video w-full rounded-xl object-cover"
+            />
+          )}
+          <h1 className="mt-4 text-2xl font-bold text-slate-900">{courseQuery.data.title}</h1>
           {courseQuery.data.excerpt && (
             <p className="mt-2 text-slate-600">{courseQuery.data.excerpt}</p>
           )}
@@ -70,7 +77,7 @@ export default function CourseDetailPage() {
               <p className="truncate font-semibold text-slate-900">{lesson.title}</p>
             </div>
             {lesson.completed && (
-              <span className="shrink-0 rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">
+              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700">
                 Completed
               </span>
             )}

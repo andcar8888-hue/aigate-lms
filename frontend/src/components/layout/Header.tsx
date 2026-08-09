@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import logo from '../../assets/brand/logo.png';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `text-sm font-medium transition-colors ${
@@ -12,8 +13,11 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Link to="/" className="text-lg font-bold tracking-tight text-slate-900">
-          AiGate <span className="text-brand-600">Academy</span>
+        <Link to="/" className="flex items-center gap-2">
+          <img src={logo} alt="AiGate Academy" className="h-10 w-10 object-contain" />
+          <span className="text-lg font-bold tracking-tight text-slate-900">
+            AiGate <span className="text-brand-600">Academy</span>
+          </span>
         </Link>
 
         <nav className="hidden items-center gap-8 sm:flex">

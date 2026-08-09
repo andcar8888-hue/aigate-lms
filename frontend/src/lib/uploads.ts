@@ -9,7 +9,7 @@ async function upload(endpoint: string, file: File): Promise<string> {
   return data.url;
 }
 
-export function uploadLessonImage(file: File): Promise<string> {
+export function uploadImage(file: File): Promise<string> {
   return upload('/uploads/image', file);
 }
 

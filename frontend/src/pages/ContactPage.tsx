@@ -9,14 +9,22 @@ export default function ContactPage() {
         get back to you as soon as we can.
       </p>
 
-      <a
-        href={buildWhatsAppContactUrl()}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-8 inline-flex items-center gap-2 rounded-md bg-brand-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
-      >
-        Chat with us on WhatsApp
-      </a>
+      <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
+        <a
+          href={buildWhatsAppContactUrl()}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 rounded-md bg-brand-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
+        >
+          Chat with us on WhatsApp
+        </a>
+        <a
+          href="mailto:aigateacademy@gmail.com"
+          className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+        >
+          aigateacademy@gmail.com
+        </a>
+      </div>
     </div>
   );
 }

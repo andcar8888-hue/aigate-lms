@@ -230,7 +230,13 @@ export default function AdminPricingPage() {
                     formatMoney(pkg.original_price_cents, pkg.currency)
                   )}
                 </td>
-                <td className={tdClass}>{pkg.badge_text}</td>
+                <td className={tdClass}>
+                  {pkg.badge_text && (
+                    <span className="inline-block rounded-full bg-accent-100 px-2.5 py-0.5 text-xs font-semibold text-accent-800">
+                      {pkg.badge_text}
+                    </span>
+                  )}
+                </td>
                 <td className={tdClass}>{pkg.is_active ? 'Yes' : 'No'}</td>
                 <td className={`${tdClass} text-right`}>
                   <button type="button" onClick={() => startEdit(pkg)} className={editBtnClass}>

@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAdminCourses } from '../../hooks/admin/useAdminCourses';
 import { useAdminCategories } from '../../hooks/admin/useAdminCategories';
+import { toUploadUrl } from '../../lib/apiClient';
+import { uploadImage } from '../../lib/uploads';
 import {
   dangerBtnClass,
   editBtnClass,
@@ -20,6 +22,7 @@ interface FormState {
   content: string;
   status: 'draft' | 'publish';
   categoryIds: string[];
+  featuredImage: string | null;
 }
 
 const emptyForm: FormState = {
@@ -27,6 +30,7 @@ const emptyForm: FormState = {
   content: '',
   status: 'draft',
   categoryIds: [],
+  featuredImage: null,
 };
 
 export default function AdminCoursesPage() {
@@ -36,6 +40,7 @@ export default function AdminCoursesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [error, setError] = useState<string | null>(null);
+  const [imageUploading, setImageUploading] = useState(false);
 
   function startCreate() {
     setEditingId(null);
@@ -51,9 +56,23 @@ export default function AdminCoursesPage() {
       content: course.content,
       status: course.status === 'publish' ? 'publish' : 'draft',
       categoryIds: course.categories.map((c) => c.id),
+      featuredImage: course.featured_image,
     });
     setError(null);
     setShowForm(true);
+  }
+
+  async function handleImageFile(file: File) {
+    setImageUploading(true);
+    setError(null);
+    try {
+      const url = await uploadImage(file);
+      setForm((f) => ({ ...f, featuredImage: url }));
+    } catch {
+      setError('Image upload failed — please try again.');
+    } finally {
+      setImageUploading(false);
+    }
   }
 
   function toggleCategory(id: string) {
@@ -73,6 +92,7 @@ export default function AdminCoursesPage() {
       content: form.content,
       status: form.status,
       categoryIds: form.categoryIds,
+      featuredImage: form.featuredImage,
     };
     try {
       if (editingId) await update.mutateAsync({ id: editingId, ...input });
@@ -112,6 +132,26 @@ export default function AdminCoursesPage() {
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               className={`mt-1 ${inputClass}`}
             />
+          </div>
+          <div>
+            <label className={labelClass}>Featured image</label>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleImageFile(file);
+              }}
+              className="mt-1 block text-sm text-slate-600"
+            />
+            {imageUploading && <p className="mt-1 text-xs text-slate-400">Uploading…</p>}
+            {form.featuredImage && !imageUploading && (
+              <img
+                src={toUploadUrl(form.featuredImage)}
+                alt=""
+                className="mt-2 h-24 w-40 rounded-md object-cover"
+              />
+            )}
           </div>
           <div>
             <label className={labelClass}>Description</label>
@@ -158,7 +198,7 @@ export default function AdminCoursesPage() {
           <div className="flex gap-2">
             <button
               type="submit"
-              disabled={create.isPending || update.isPending}
+              disabled={create.isPending || update.isPending || imageUploading}
               className={primaryBtnClass}
             >
               {editingId ? 'Save changes' : 'Create course'}

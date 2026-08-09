@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { buildWhatsAppEnrollUrl } from '../lib/whatsapp';
+import { toUploadUrl } from '../lib/apiClient';
 import type { Course } from '../types/course';
 
 function stripHtml(html: string): string {
@@ -14,9 +15,9 @@ export default function CourseCard({ course }: { course: Course }) {
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
       <div className="aspect-video w-full bg-gradient-to-br from-brand-100 to-brand-50">
-        {course.thumbnail && (
+        {course.featured_image && (
           <img
-            src={course.thumbnail}
+            src={toUploadUrl(course.featured_image)}
             alt=""
             className="h-full w-full object-cover"
             loading="lazy"
@@ -38,7 +39,7 @@ export default function CourseCard({ course }: { course: Course }) {
         {user ? (
           <Link
             to={`/courses/${course.id}`}
-            className="mt-2 w-fit rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-slate-700"
+            className="mt-2 w-fit rounded-md bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
           >
             Start Learning
           </Link>

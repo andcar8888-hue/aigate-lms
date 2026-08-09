@@ -5,7 +5,7 @@ export interface Course {
   status: string;
   excerpt: string;
   content: string;
-  thumbnail: string | null;
+  featured_image: string | null;
   lesson_count: number;
   categories: { id: string; name: string; slug: string }[];
   created_at: string;

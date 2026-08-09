@@ -14,7 +14,7 @@ export interface Course {
   status: 'draft' | 'publish';
   excerpt: string;
   content: string;
-  thumbnail: string | null;
+  featured_image: string | null;
   lesson_count: number;
   categories: CourseCategory[];
   created_at: string;
@@ -22,7 +22,7 @@ export interface Course {
 }
 
 const COURSE_COLUMNS =
-  'c.id, c.title, c.slug, c.status, c.excerpt, c.content, c.thumbnail, c.created_at, c.updated_at';
+  'c.id, c.title, c.slug, c.status, c.excerpt, c.content, c.featured_image, c.created_at, c.updated_at';
 
 function makeExcerpt(content: string): string {
   return content
@@ -96,14 +96,22 @@ export async function createCourse(input: {
   content?: string;
   status?: 'draft' | 'publish';
   categoryIds?: string[];
+  featuredImage?: string | null;
 }): Promise<Course> {
   const slug = await uniqueSlug('courses', input.title);
   const content = input.content ?? '';
   const { rows } = await pool.query<{ id: string }>(
-    `INSERT INTO courses (title, slug, status, excerpt, content)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO courses (title, slug, status, excerpt, content, featured_image)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING id`,
-    [input.title, slug, input.status ?? 'draft', makeExcerpt(content), content],
+    [
+      input.title,
+      slug,
+      input.status ?? 'draft',
+      makeExcerpt(content),
+      content,
+      input.featuredImage ?? null,
+    ],
   );
   const courseId = rows[0].id;
   if (input.categoryIds?.length) {
@@ -119,6 +127,7 @@ export async function updateCourse(
     content: string;
     status: 'draft' | 'publish';
     categoryIds: string[];
+    featuredImage: string | null;
   }>,
 ): Promise<Course | null> {
   const current = await getCourse(id);
@@ -129,6 +138,8 @@ export async function updateCourse(
       ? await uniqueSlug('courses', input.title, id)
       : current.slug;
   const excerpt = input.content !== undefined ? makeExcerpt(input.content) : undefined;
+  const featuredImage =
+    input.featuredImage !== undefined ? input.featuredImage : current.featured_image;
 
   await pool.query(
     `UPDATE courses SET
@@ -137,9 +148,10 @@ export async function updateCourse(
        status = COALESCE($4, status),
        content = COALESCE($5, content),
        excerpt = COALESCE($6, excerpt),
+       featured_image = $7,
        updated_at = now()
      WHERE id = $1`,
-    [id, input.title, slug, input.status, input.content, excerpt],
+    [id, input.title, slug, input.status, input.content, excerpt, featuredImage],
   );
 
   if (input.categoryIds) {

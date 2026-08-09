@@ -7,6 +7,7 @@ export interface CourseInput {
   content?: string;
   status?: 'draft' | 'publish';
   categoryIds?: string[];
+  featuredImage?: string | null;
 }
 
 export function useAdminCourses() {
