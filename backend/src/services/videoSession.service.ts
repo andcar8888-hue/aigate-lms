@@ -5,7 +5,7 @@ const VIDEO_SESSION_TTL = '10m';
 
 export interface VideoSessionPayload {
   sub: string; // user id
-  courseId: string;
+  lessonId: string;
 }
 
 export function signVideoSessionToken(payload: VideoSessionPayload): string {

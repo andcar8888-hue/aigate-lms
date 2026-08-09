@@ -82,6 +82,11 @@ export default function VideoPlayer({
   const pollIntervalRef = useRef<number | null>(null);
   const reportIntervalRef = useRef<number | null>(null);
   const watermarkIntervalRef = useRef<number | null>(null);
+  // Always-current reference to the latest onProgress prop, so the ENDED
+  // handler below (registered once, inside the youtubeId effect) never calls
+  // a stale closure.
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
 
   const [isReady, setIsReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -131,6 +136,18 @@ export default function VideoPlayer({
           },
           onStateChange: (event) => {
             setIsPlaying(event.data === YT.PlayerState.PLAYING);
+            // Report immediately on ENDED rather than waiting for the next
+            // periodic tick (up to 15s away) — the most reliable completion
+            // signal the IFrame API gives us.
+            if (event.data === YT.PlayerState.ENDED) {
+              const player = playerRef.current;
+              if (player) {
+                onProgressRef.current(
+                  Math.floor(player.getDuration()),
+                  Math.floor(player.getDuration()),
+                );
+              }
+            }
           },
         },
       });
@@ -165,12 +182,11 @@ export default function VideoPlayer({
     reportIntervalRef.current = window.setInterval(() => {
       const player = playerRef.current;
       if (!player) return;
-      onProgress(Math.floor(player.getCurrentTime()), Math.floor(player.getDuration()));
+      onProgressRef.current(Math.floor(player.getCurrentTime()), Math.floor(player.getDuration()));
     }, PROGRESS_REPORT_INTERVAL_MS);
     return () => {
       if (reportIntervalRef.current) window.clearInterval(reportIntervalRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReady]);
 
   // Drift the watermark around the frame every few seconds so it can't just be

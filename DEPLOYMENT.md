@@ -36,6 +36,21 @@ hosting feature.
    (`ssh-keygen -t ed25519 -C "github-actions-deploy"`) and add the **public** key via
    hPanel's SSH key manager. Keep the private key for GitHub secrets (step 3).
 
+### Uploaded files (lesson images & PDFs)
+
+Lesson featured images and PDF attachments are saved to disk under
+`BACKEND_APP_PATH/uploads/` (`images/` and `pdfs/` subfolders) — see
+`backend/src/middleware/upload.ts`. This directory is **not** part of the git repo or the
+build artifact, and the deploy workflow's rsync step excludes it (`--exclude=uploads`) so
+redeploys never wipe it. Two things follow from that:
+
+1. The first time you set up the Node.js App, nothing needs to be created manually — the
+   backend creates `uploads/images` and `uploads/pdfs` itself on startup if they don't exist.
+2. This storage is **local to the one server** the app runs on. If you ever move to multiple
+   app instances/servers behind a load balancer, or redeploy to a fresh server, these files do
+   not follow automatically — back up `BACKEND_APP_PATH/uploads/` yourself, or migrate to
+   object storage (S3-compatible) at that point.
+
 ### Database
 
 Hostinger's Node.js hosting doesn't include managed PostgreSQL — use Hostinger's own

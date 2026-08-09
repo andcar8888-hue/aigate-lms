@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../lib/apiClient';
-import type { AdminCourse } from '../../types/course';
+import type { Course } from '../../types/course';
 
 export interface CourseInput {
   title: string;
   content?: string;
   status?: 'draft' | 'publish';
   categoryIds?: string[];
-  videoId?: string;
 }
 
 export function useAdminCourses() {
@@ -16,7 +15,7 @@ export function useAdminCourses() {
   const query = useQuery({
     queryKey: ['admin', 'courses'],
     queryFn: async () => {
-      const { data } = await apiClient.get<{ courses: AdminCourse[] }>('/courses/admin');
+      const { data } = await apiClient.get<{ courses: Course[] }>('/courses/admin');
       return data.courses;
     },
     retry: false,

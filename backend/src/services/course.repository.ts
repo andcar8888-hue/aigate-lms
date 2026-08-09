@@ -15,14 +15,14 @@ export interface Course {
   excerpt: string;
   content: string;
   thumbnail: string | null;
-  video_id: string | null;
+  lesson_count: number;
   categories: CourseCategory[];
   created_at: string;
   updated_at: string;
 }
 
 const COURSE_COLUMNS =
-  'id, title, slug, status, excerpt, content, thumbnail, video_id, created_at, updated_at';
+  'c.id, c.title, c.slug, c.status, c.excerpt, c.content, c.thumbnail, c.created_at, c.updated_at';
 
 function makeExcerpt(content: string): string {
   return content
@@ -31,7 +31,9 @@ function makeExcerpt(content: string): string {
     .slice(0, 200);
 }
 
-async function attachCategories(rows: Omit<Course, 'categories'>[]): Promise<Course[]> {
+async function attachCategories(
+  rows: Omit<Course, 'categories'>[],
+): Promise<Course[]> {
   if (rows.length === 0) return [];
   const { rows: links } = await pool.query<{
     course_id: string;
@@ -66,14 +68,22 @@ async function setCourseCategories(courseId: string, categoryIds: string[]): Pro
 
 export async function listCourses(): Promise<Course[]> {
   const { rows } = await pool.query<Omit<Course, 'categories'>>(
-    `SELECT ${COURSE_COLUMNS} FROM courses ORDER BY created_at DESC`,
+    `SELECT ${COURSE_COLUMNS}, COUNT(l.id)::int AS lesson_count
+     FROM courses c
+     LEFT JOIN lessons l ON l.course_id = c.id
+     GROUP BY c.id
+     ORDER BY c.created_at DESC`,
   );
   return attachCategories(rows);
 }
 
 export async function getCourse(id: string): Promise<Course | null> {
   const { rows } = await pool.query<Omit<Course, 'categories'>>(
-    `SELECT ${COURSE_COLUMNS} FROM courses WHERE id = $1`,
+    `SELECT ${COURSE_COLUMNS}, COUNT(l.id)::int AS lesson_count
+     FROM courses c
+     LEFT JOIN lessons l ON l.course_id = c.id
+     WHERE c.id = $1
+     GROUP BY c.id`,
     [id],
   );
   if (!rows[0]) return null;
@@ -86,22 +96,14 @@ export async function createCourse(input: {
   content?: string;
   status?: 'draft' | 'publish';
   categoryIds?: string[];
-  videoId?: string;
 }): Promise<Course> {
   const slug = await uniqueSlug('courses', input.title);
   const content = input.content ?? '';
   const { rows } = await pool.query<{ id: string }>(
-    `INSERT INTO courses (title, slug, status, excerpt, content, video_id)
-     VALUES ($1, $2, $3, $4, $5, $6)
+    `INSERT INTO courses (title, slug, status, excerpt, content)
+     VALUES ($1, $2, $3, $4, $5)
      RETURNING id`,
-    [
-      input.title,
-      slug,
-      input.status ?? 'draft',
-      makeExcerpt(content),
-      content,
-      input.videoId ?? null,
-    ],
+    [input.title, slug, input.status ?? 'draft', makeExcerpt(content), content],
   );
   const courseId = rows[0].id;
   if (input.categoryIds?.length) {
@@ -117,7 +119,6 @@ export async function updateCourse(
     content: string;
     status: 'draft' | 'publish';
     categoryIds: string[];
-    videoId: string;
   }>,
 ): Promise<Course | null> {
   const current = await getCourse(id);
@@ -136,10 +137,9 @@ export async function updateCourse(
        status = COALESCE($4, status),
        content = COALESCE($5, content),
        excerpt = COALESCE($6, excerpt),
-       video_id = COALESCE($7, video_id),
        updated_at = now()
      WHERE id = $1`,
-    [id, input.title, slug, input.status, input.content, excerpt, input.videoId],
+    [id, input.title, slug, input.status, input.content, excerpt],
   );
 
   if (input.categoryIds) {

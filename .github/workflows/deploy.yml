@@ -105,7 +105,10 @@ jobs:
         if: steps.check.outputs.configured == 'true'
         uses: burnett01/rsync-deployments@7.0.2
         with:
-          switches: -avzr --delete --exclude=.env
+          # --exclude=uploads: student-uploaded lesson images/PDFs live only on the
+          # server (never in the build artifact), so without this exclude, --delete
+          # would wipe them on every deploy since rsync sees them as "extra" files.
+          switches: -avzr --delete --exclude=.env --exclude=uploads
           path: backend-dist/
           remote_path: ${{ vars.BACKEND_APP_PATH }}
           remote_host: ${{ secrets.HOSTINGER_SSH_HOST }}

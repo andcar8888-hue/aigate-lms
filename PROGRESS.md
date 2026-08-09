@@ -51,6 +51,60 @@ in Postgres via direct `psql` queries at each step; confirmed zero requests to a
 host occur anywhere in the app (there's no code path left that could make one — the WP client
 files are gone, not just unused).
 
+## Feature — 2026-08-10: Course → Lessons model
+
+Courses no longer hold a single video. A course now contains multiple ordered **lessons**,
+each with its own featured image, YouTube video, optional attachment, and per-user completion
+tracking. This was an explicit owner request, not part of the original 8-phase plan.
+
+What this took:
+- New tables: `lessons` (title, `featured_image`, `video_id`, `attachment_type` enum
+  `none|pdf|link` with a CHECK constraint tying the attachment columns to the type, `sort_order`,
+  cascade-deletes with its course) and `lesson_progress` (replaces `course_progress`,
+  `UNIQUE(user_id, lesson_id)`, sticky `completed_at`). `courses.video_id` was dropped —
+  courses are now just a title/description/status/category container.
+- File uploads: `multer`-based `POST /api/uploads/image` and `/pdf` (admin-only, 5MB/20MB
+  limits, mimetype-filtered), disk storage under `backend/uploads/{images,pdfs}/` (gitignored,
+  excluded from the deploy rsync's `--delete` — see the Phase 8 entry and `DEPLOYMENT.md`),
+  served via `express.static` with a route-scoped `Cross-Origin-Resource-Policy: cross-origin`
+  override (Helmet's default `same-origin` CORP would otherwise block the frontend's `<img>`/
+  `<a>` tags from loading them, since CORP applies to plain resource loads independently of
+  CORS/fetch).
+- `lesson.repository.ts` / `lessonProgress.repository.ts` follow the same raw-`pg` pattern as
+  every other repository; `listCompletedLessonIds` batches the per-user completion lookup
+  across a whole lesson list to avoid N+1 queries. Reordering validates the submitted ID list
+  against the course's actual lesson rows (set equality) before writing any `sort_order`, so a
+  crafted request can't move a lesson into a different course.
+- Video-session tokens are now scoped to `{user, lessonId}` instead of `{user, courseId}` —
+  the token-gated embed, watermark, disabled right-click, custom speed/quality controls, and
+  fullscreen (Fullscreen API on the player container, not the iframe, so the watermark/controls
+  stay visible) all carried over unchanged, just re-scoped per lesson.
+- Frontend: `CourseDetailPage` (lesson list with thumbnails + a "Completed" badge per lesson)
+  replaces the old single-video `CoursePlayerPage`; `LessonPlayerPage` renders the player plus
+  a conditional "Download PDF"/"Open Link" button (nothing renders when the attachment type is
+  `none`). Admin gets a new `/admin/courses/:id/lessons` page (`AdminLessonsPage.tsx`): add/
+  edit/delete, image + PDF upload with inline previews, a None/PDF/Link attachment toggle, and
+  up/down reorder buttons. `extractYoutubeId()` (new `lib/youtube.ts`) accepts a pasted ID or
+  full YouTube URL (watch/embed/shorts/youtu.be).
+- Completion detection: the player's `onStateChange` fires the progress callback immediately on
+  `YT.PlayerState.ENDED`, in addition to the existing periodic ~15s ping; the backend marks a
+  lesson complete at >=90% watched, same threshold as the old course-level tracking.
+
+Verified end-to-end in-browser as the owner requested: created a course with 3 lessons (each
+with its own featured image upload), one with a PDF attachment, one with an external-link
+attachment, one with no attachment; confirmed the attachment toggle correctly shows/hides the
+right input and that no button renders for the "none" lesson; logged in as a separate test
+student account, watched the first (short, public-domain) lesson video to completion at 2x
+speed, and confirmed the "Completed" badge appeared on that lesson back on the course page;
+confirmed the "Open Link" button on the second lesson points at the exact URL entered in the
+admin form; confirmed the up/down reorder buttons persist correctly. Also re-verified the
+watermark (student email), disabled right-click surface, and custom controls (play/pause,
+speed, fullscreen) all still work per-lesson.
+
+This supersedes the "one course = one YouTube video" model described in the Phase 4 and
+Phase 5 entries below — `courses.video_id` and the old course-level `/video-session` and
+`/progress` endpoints no longer exist.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel

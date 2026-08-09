@@ -11,11 +11,13 @@ import AdminRoute from '../components/AdminRoute';
 // Code-split the two heaviest, least-visited branches: the course player
 // (pulls in the YouTube IFrame API) and the whole admin section (only ever
 // loaded by admins) — everyone else's initial bundle skips both.
-const CoursePlayerPage = lazy(() => import('../pages/CoursePlayerPage'));
+const CourseDetailPage = lazy(() => import('../pages/CourseDetailPage'));
+const LessonPlayerPage = lazy(() => import('../pages/LessonPlayerPage'));
 const AdminLayout = lazy(() => import('../components/admin/AdminLayout'));
 const AdminDashboardPage = lazy(() => import('../pages/admin/AdminDashboardPage'));
 const AdminUsersPage = lazy(() => import('../pages/admin/AdminUsersPage'));
 const AdminCoursesPage = lazy(() => import('../pages/admin/AdminCoursesPage'));
+const AdminLessonsPage = lazy(() => import('../pages/admin/AdminLessonsPage'));
 const AdminCategoriesPage = lazy(() => import('../pages/admin/AdminCategoriesPage'));
 const AdminAnnouncementsPage = lazy(() => import('../pages/admin/AdminAnnouncementsPage'));
 const AdminPricingPage = lazy(() => import('../pages/admin/AdminPricingPage'));
@@ -43,10 +45,18 @@ export default function AppRoutes() {
           }
         />
         <Route
-          path="/courses/:id/player"
+          path="/courses/:id"
           element={
             <ProtectedRoute>
-              <CoursePlayerPage />
+              <CourseDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/lessons/:id/player"
+          element={
+            <ProtectedRoute>
+              <LessonPlayerPage />
             </ProtectedRoute>
           }
         />
@@ -70,6 +80,7 @@ export default function AppRoutes() {
           <Route index element={<AdminDashboardPage />} />
           <Route path="users" element={<AdminUsersPage />} />
           <Route path="courses" element={<AdminCoursesPage />} />
+          <Route path="courses/:courseId/lessons" element={<AdminLessonsPage />} />
           <Route path="categories" element={<AdminCategoriesPage />} />
           <Route path="announcements" element={<AdminAnnouncementsPage />} />
           <Route path="pricing" element={<AdminPricingPage />} />

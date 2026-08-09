@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useAdminCourses } from '../../hooks/admin/useAdminCourses';
 import { useAdminCategories } from '../../hooks/admin/useAdminCategories';
 import {
@@ -12,14 +13,13 @@ import {
   tdClass,
   thClass,
 } from '../../components/admin/adminUi';
-import type { AdminCourse } from '../../types/course';
+import type { Course } from '../../types/course';
 
 interface FormState {
   title: string;
   content: string;
   status: 'draft' | 'publish';
   categoryIds: string[];
-  videoId: string;
 }
 
 const emptyForm: FormState = {
@@ -27,7 +27,6 @@ const emptyForm: FormState = {
   content: '',
   status: 'draft',
   categoryIds: [],
-  videoId: '',
 };
 
 export default function AdminCoursesPage() {
@@ -45,14 +44,13 @@ export default function AdminCoursesPage() {
     setShowForm(true);
   }
 
-  function startEdit(course: AdminCourse) {
+  function startEdit(course: Course) {
     setEditingId(course.id);
     setForm({
       title: course.title,
       content: course.content,
       status: course.status === 'publish' ? 'publish' : 'draft',
       categoryIds: course.categories.map((c) => c.id),
-      videoId: course.video_id ?? '',
     });
     setError(null);
     setShowForm(true);
@@ -75,7 +73,6 @@ export default function AdminCoursesPage() {
       content: form.content,
       status: form.status,
       categoryIds: form.categoryIds,
-      videoId: form.videoId || undefined,
     };
     try {
       if (editingId) await update.mutateAsync({ id: editingId, ...input });
@@ -87,7 +84,7 @@ export default function AdminCoursesPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Delete this course? This cannot be undone.')) return;
+    if (!confirm('Delete this course? This also deletes all of its lessons.')) return;
     await remove.mutateAsync(id);
   }
 
@@ -126,29 +123,16 @@ export default function AdminCoursesPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className={labelClass}>Status</label>
-              <select
-                value={form.status}
-                onChange={(e) =>
-                  setForm({ ...form, status: e.target.value as 'draft' | 'publish' })
-                }
-                className={`mt-1 ${inputClass}`}
-              >
-                <option value="draft">Draft</option>
-                <option value="publish">Published</option>
-              </select>
-            </div>
-            <div>
-              <label className={labelClass}>YouTube video ID (optional)</label>
-              <input
-                placeholder="e.g. dQw4w9WgXcQ"
-                value={form.videoId}
-                onChange={(e) => setForm({ ...form, videoId: e.target.value })}
-                className={`mt-1 ${inputClass}`}
-              />
-            </div>
+          <div>
+            <label className={labelClass}>Status</label>
+            <select
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value as 'draft' | 'publish' })}
+              className={`mt-1 max-w-xs ${inputClass}`}
+            >
+              <option value="draft">Draft</option>
+              <option value="publish">Published</option>
+            </select>
           </div>
 
           {categories && categories.length > 0 && (
@@ -193,7 +177,7 @@ export default function AdminCoursesPage() {
               <th className={thClass}>Title</th>
               <th className={thClass}>Status</th>
               <th className={thClass}>Categories</th>
-              <th className={thClass}>Video</th>
+              <th className={thClass}>Lessons</th>
               <th className={thClass}></th>
             </tr>
           </thead>
@@ -224,9 +208,16 @@ export default function AdminCoursesPage() {
                 <td className={tdClass}>{course.title}</td>
                 <td className={`${tdClass} capitalize`}>{course.status}</td>
                 <td className={tdClass}>{course.categories.map((c) => c.name).join(', ')}</td>
-                <td className={tdClass}>{course.video_id ? 'Yes' : '—'}</td>
+                <td className={tdClass}>{course.lesson_count}</td>
                 <td className={`${tdClass} text-right`}>
-                  <button type="button" onClick={() => startEdit(course)} className={editBtnClass}>
+                  <Link to={`/admin/courses/${course.id}/lessons`} className={editBtnClass}>
+                    Lessons
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => startEdit(course)}
+                    className={`${editBtnClass} ml-3`}
+                  >
                     Edit
                   </button>
                   <button

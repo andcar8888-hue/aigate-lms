@@ -31,10 +31,13 @@ export default function CourseCard({ course }: { course: Course }) {
         )}
         <h3 className="text-lg font-semibold text-slate-900">{course.title}</h3>
         <p className="flex-1 text-sm text-slate-600">{excerpt}</p>
+        <p className="text-xs text-slate-400">
+          {course.lesson_count} {course.lesson_count === 1 ? 'lesson' : 'lessons'}
+        </p>
 
         {user ? (
           <Link
-            to={`/courses/${course.id}/player`}
+            to={`/courses/${course.id}`}
             className="mt-2 w-fit rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-slate-700"
           >
             Start Learning
