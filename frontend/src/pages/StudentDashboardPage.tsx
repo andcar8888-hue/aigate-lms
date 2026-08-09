@@ -9,7 +9,7 @@ export default function StudentDashboardPage() {
   const { data: announcements } = useAnnouncements();
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <div className="px-4 py-10 sm:px-6 lg:px-10 xl:px-16">
       <h1 className="text-2xl font-bold text-slate-900">Welcome back, {user?.name}</h1>
       <p className="mt-1 text-slate-600">All courses are available to you — jump back in.</p>
 
@@ -38,7 +38,7 @@ export default function StudentDashboardPage() {
           </p>
         )}
         {!coursesLoading && !coursesError && courses && courses.length > 0 && (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {courses.map((course) => (
               <CourseCard key={course.id} course={course} />
             ))}

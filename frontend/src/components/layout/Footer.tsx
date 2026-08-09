@@ -4,7 +4,7 @@ import logo from '../../assets/brand/logo.png';
 export default function Footer() {
   return (
     <footer className="border-t border-slate-200 bg-slate-50">
-      <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-10 text-center sm:flex-row sm:justify-between sm:text-left">
+      <div className="flex flex-col items-center gap-4 px-4 py-10 text-center sm:flex-row sm:justify-between sm:px-6 sm:text-left lg:px-10 xl:px-16">
         <div className="flex items-center gap-3">
           <img src={logo} alt="AiGate Academy" className="h-10 w-10 object-contain" />
           <div>

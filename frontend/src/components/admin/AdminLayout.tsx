@@ -17,7 +17,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 
 export default function AdminLayout() {
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:flex-row sm:px-6">
+    <div className="flex flex-col gap-6 px-4 py-8 sm:flex-row sm:px-6 lg:px-10 xl:px-16">
       <aside className="shrink-0 sm:w-56">
         <h2 className="mb-3 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
           Admin

@@ -23,8 +23,8 @@ const TESTIMONIALS = [
 
 function CourseGridSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {Array.from({ length: 3 }).map((_, i) => (
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {Array.from({ length: 4 }).map((_, i) => (
         <div key={i} className="h-80 animate-pulse rounded-xl bg-slate-100" />
       ))}
     </div>
@@ -43,7 +43,7 @@ export default function HomePage() {
   return (
     <>
       <section className="bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
+        <div className="px-4 py-10 sm:px-6 sm:py-16 lg:px-10 xl:px-16">
           <div
             onMouseMove={handleHeroMouseMove}
             onMouseLeave={() => setSpotlight(null)}
@@ -100,7 +100,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="courses" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <section id="courses" className="px-4 py-16 sm:px-6 lg:px-10 xl:px-16">
         <h2 className="text-2xl font-bold text-slate-900">Our Courses</h2>
         <p className="mt-2 text-slate-600">Explore what you can learn with us.</p>
 
@@ -120,7 +120,7 @@ export default function HomePage() {
           )}
 
           {!isLoading && !isError && courses && courses.length > 0 && (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {courses.map((course) => (
                 <CourseCard key={course.id} course={course} />
               ))}
@@ -130,7 +130,7 @@ export default function HomePage() {
       </section>
 
       <section className="bg-slate-50">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <div className="px-4 py-16 sm:px-6 lg:px-10 xl:px-16">
           <h2 className="text-center text-2xl font-bold text-slate-900">What students say</h2>
           <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
             {TESTIMONIALS.map((t) => (

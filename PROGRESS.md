@@ -226,6 +226,41 @@ confirmed the spotlight's `onMouseMove` handler updates the gradient position on
 events (dispatched a synthetic `mousemove` and read back the computed inline style). Frontend
 builds and lints clean. Zero new npm packages across both iterations.
 
+## Feature — 2026-08-10: Full-width layout
+
+Owner asked to make the site full width. Every page had been built around a consistent
+`mx-auto max-w-6xl px-4 sm:px-6` container (the site's de facto max content width, 1152px),
+which left large empty side margins on wide monitors.
+
+What this took: removed that `max-w-6xl` cap (and the now-pointless `mx-auto`) from every
+site-shell and content-browsing container — `Header`, `Footer`, `AdminLayout`, all three
+`HomePage` sections (hero, courses, testimonials), and `StudentDashboardPage` — replacing it
+with responsive edge padding (`px-4 sm:px-6 lg:px-10 xl:px-16`) so they now span the full
+browser width. Added an `xl:grid-cols-4` breakpoint to the course grids (home page and student
+dashboard) so cards don't get too wide with more courses/four-plus columns' worth of real
+estate to fill.
+
+`CourseDetailPage` and `LessonPlayerPage` got a variant of the same treatment: the outer
+container is full width (so the page background is edge-to-edge, consistent with the rest of
+the site), but the actual content — the lesson list rows, the certificate section, the video
+player — stays wrapped in an inner `mx-auto max-w-4xl`. This was a deliberate adjustment after
+visually checking the change at 1920px: a single-column list of lesson rows stretched
+completely edge-to-edge looked sparse and empty (a large gap between the title and the far-right
+edge of the row), the standard problem with de-capping reading-width content. Capping just the
+inner content column while the page shell stays full width is the same pattern virtually every
+"full width" site actually uses (YouTube, Udemy, etc.) — full-bleed chrome, a comfortable
+reading column for content that's inherently list/paragraph-shaped.
+
+Left untouched, deliberately: `LoginPage`, `ProfilePage`, `ContactPage` (their own narrow
+`max-w-md`/`max-w-2xl` wrappers are appropriate for a form or two buttons — full-bleed on those
+would look broken, not "full width" done well), and all micro-widths (form inputs, the
+certificate image's `max-w-sm`, the hero paragraph's `max-w-lg`).
+
+Verified in-browser at 1920px and mobile widths, logged in as both admin and via the public
+home page: header/footer/admin dashboard/student dashboard all now fill the viewport; course
+detail and lesson player pages show a full-width page with a centered, readable content column
+instead of edge-to-edge sparse rows. Frontend builds and lints clean.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel

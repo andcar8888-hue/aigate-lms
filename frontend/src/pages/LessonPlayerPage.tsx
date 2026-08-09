@@ -61,62 +61,64 @@ export default function LessonPlayerPage() {
   const session = sessionQuery.data;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      {session ? (
-        <Link
-          to={`/courses/${session.courseId}`}
-          className="text-sm text-brand-600 hover:underline"
-        >
-          &larr; Back to course
-        </Link>
-      ) : (
-        <Link to="/dashboard" className="text-sm text-brand-600 hover:underline">
-          &larr; Back to dashboard
-        </Link>
-      )}
+    <div className="px-4 py-10 sm:px-6 lg:px-10 xl:px-16">
+      <div className="mx-auto max-w-4xl">
+        {session ? (
+          <Link
+            to={`/courses/${session.courseId}`}
+            className="text-sm text-brand-600 hover:underline"
+          >
+            &larr; Back to course
+          </Link>
+        ) : (
+          <Link to="/dashboard" className="text-sm text-brand-600 hover:underline">
+            &larr; Back to dashboard
+          </Link>
+        )}
 
-      {sessionQuery.isLoading && <p className="mt-6 text-slate-500">Loading video…</p>}
+        {sessionQuery.isLoading && <p className="mt-6 text-slate-500">Loading video…</p>}
 
-      {sessionQuery.isError && (
-        <p className="mt-6 rounded-lg bg-slate-50 p-6 text-center text-slate-500">
-          This video isn't available right now — please check back soon.
-        </p>
-      )}
+        {sessionQuery.isError && (
+          <p className="mt-6 rounded-lg bg-slate-50 p-6 text-center text-slate-500">
+            This video isn't available right now — please check back soon.
+          </p>
+        )}
 
-      {session && (
-        <div className="mt-6">
-          <h1 className="mb-4 text-xl font-bold text-slate-900">{session.title}</h1>
+        {session && (
+          <div className="mt-6">
+            <h1 className="mb-4 text-xl font-bold text-slate-900">{session.title}</h1>
 
-          <VideoPlayer
-            youtubeId={session.youtubeId}
-            watermarkLabel={user?.email ?? ''}
-            initialSeekSeconds={progressQuery.data?.position_seconds ?? 0}
-            onProgress={handleProgress}
-          />
+            <VideoPlayer
+              youtubeId={session.youtubeId}
+              watermarkLabel={user?.email ?? ''}
+              initialSeekSeconds={progressQuery.data?.position_seconds ?? 0}
+              onProgress={handleProgress}
+            />
 
-          {session.attachmentType === 'pdf' && session.attachmentPdfPath && (
-            <a
-              href={toUploadUrl(session.attachmentPdfPath)}
-              download
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-2 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
-            >
-              Download PDF
-            </a>
-          )}
-          {session.attachmentType === 'link' && session.attachmentLinkUrl && (
-            <a
-              href={session.attachmentLinkUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-2 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
-            >
-              Open Link
-            </a>
-          )}
-        </div>
-      )}
+            {session.attachmentType === 'pdf' && session.attachmentPdfPath && (
+              <a
+                href={toUploadUrl(session.attachmentPdfPath)}
+                download
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex items-center gap-2 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
+              >
+                Download PDF
+              </a>
+            )}
+            {session.attachmentType === 'link' && session.attachmentLinkUrl && (
+              <a
+                href={session.attachmentLinkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex items-center gap-2 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
+              >
+                Open Link
+              </a>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
