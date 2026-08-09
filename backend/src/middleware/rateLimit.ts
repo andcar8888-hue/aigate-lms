@@ -7,3 +7,13 @@ export const loginRateLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many login attempts — please try again later.' },
 });
+
+// Lenient, applies to the whole API — defense in depth against scraping/abuse
+// beyond the login-specific limiter above, not meant to constrain normal use.
+export const apiRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests — please slow down.' },
+});

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Public marketing pages only — auth-gated pages (dashboard, admin, course
+     player, profile) are excluded, matching robots.txt. Domain assumes
+     aigateacademy.com; confirm/update against the actual deploy domain in
+     Phase 8 (see PROGRESS.md). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://aigateacademy.com/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://aigateacademy.com/contact</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+</urlset>

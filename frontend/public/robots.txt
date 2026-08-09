@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /courses
+
+Sitemap: https://aigateacademy.com/sitemap.xml

@@ -108,7 +108,33 @@ Tracks phase-by-phase progress per `CLAUDE.md` section 8. Updated after each com
       itself was already built and verified back in Phase 3 (pulled forward onto the
       course card CTA rather than leaving it dead until this phase), so there was nothing
       left to build there.
-- [ ] **Phase 7 — Security hardening + performance pass.**
+- [x] **Phase 7 — Security hardening + performance pass.**
+      **Security**: added a lenient app-wide rate limiter (120 req/min per IP on `/api/*`)
+      as defense-in-depth beyond the existing login-specific one — verified both actually
+      trigger 429s at their thresholds, not just configured. `app.set('trust proxy', 1)`
+      added — Hostinger fronts the app with a reverse proxy, and without this `req.ip`
+      (what rate limiting and reCAPTCHA's `remoteip` key off) would resolve to the proxy's
+      IP for every visitor, silently making per-IP limiting meaningless once deployed.
+      Reviewed CSRF exposure: state-changing routes require a Bearer access token (never
+      auto-attached cross-site, unlike a cookie), and the one cookie-based endpoint
+      (`/auth/refresh`) already sets `sameSite: 'strict'` — a forged cross-site request
+      can't carry it. Concluded a separate CSRF token layer would be redundant complexity
+      on top of that, not a gap. Explicit 100kb JSON body limit for clarity. Confirmed
+      `npm audit` is clean (0 vulnerabilities) as of this phase.
+      **Performance**: route-level code-splitting via `React.lazy` for the course player
+      and the entire admin section (only admins ever load it) — cut the shared bundle
+      from 101.3kB to 95.9kB gzipped, with ~11kB of admin-only code now loaded on demand;
+      verified the lazy chunks actually load correctly in-browser, not just that the build
+      produced separate files. Course thumbnails already used `loading="lazy"` since
+      Phase 3.
+      **SEO**: Open Graph/Twitter card meta tags (og:image and a canonical og:url are
+      deferred — no logo yet and the live frontend domain isn't confirmed); `robots.txt`
+      and `sitemap.xml` covering only the public marketing pages (Home, Contact) and
+      disallowing the auth-gated ones, assuming `aigateacademy.com` as the eventual domain
+      — confirm/update against the real deploy domain in Phase 8. Semantic HTML
+      (header/main/footer/nav, heading hierarchy) was already in place from Phase 3.
+      Lighthouse itself wasn't run (no deployed URL yet to audit against) — worth doing
+      once Phase 8 ships something live.
 - [ ] **Phase 8 — CI/CD pipeline to Hostinger + first deploy.**
 
 ## Notes for next session

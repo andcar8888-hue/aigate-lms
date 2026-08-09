@@ -12,9 +12,17 @@ import { promptCollectionRouter } from './routes/promptCollection.routes.js';
 import { coursesRouter } from './routes/courses.routes.js';
 import { categoriesRouter } from './routes/categories.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { apiRateLimiter } from './middleware/rateLimit.js';
 
 export function createApp() {
   const app = express();
+
+  // Hostinger fronts the app with a reverse proxy — without this, req.ip
+  // (used by rate limiting and reCAPTCHA's remoteip) would return the
+  // proxy's IP for every visitor instead of the real client IP, making
+  // per-IP rate limiting meaningless. Trusting only the first hop (not
+  // arbitrary X-Forwarded-For depth) avoids the header being spoofable.
+  app.set('trust proxy', 1);
 
   app.use(helmet());
   app.use(
@@ -23,8 +31,12 @@ export function createApp() {
       credentials: true,
     }),
   );
-  app.use(express.json());
+  // Explicit cap (matches express.json's own default) — a clear, documented
+  // ceiling against oversized request bodies rather than relying on the
+  // implicit default.
+  app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
+  app.use('/api', apiRateLimiter);
 
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter);

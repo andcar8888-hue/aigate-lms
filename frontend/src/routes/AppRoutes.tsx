@@ -1,68 +1,81 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import HomePage from '../pages/HomePage';
 import LoginPage from '../pages/LoginPage';
 import ContactPage from '../pages/ContactPage';
 import StudentDashboardPage from '../pages/StudentDashboardPage';
-import CoursePlayerPage from '../pages/CoursePlayerPage';
 import ProfilePage from '../pages/ProfilePage';
 import ProtectedRoute from '../components/ProtectedRoute';
 import AdminRoute from '../components/AdminRoute';
-import AdminLayout from '../components/admin/AdminLayout';
-import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
-import AdminUsersPage from '../pages/admin/AdminUsersPage';
-import AdminCoursesPage from '../pages/admin/AdminCoursesPage';
-import AdminCategoriesPage from '../pages/admin/AdminCategoriesPage';
-import AdminAnnouncementsPage from '../pages/admin/AdminAnnouncementsPage';
-import AdminPricingPage from '../pages/admin/AdminPricingPage';
-import AdminPromptCollectionPage from '../pages/admin/AdminPromptCollectionPage';
+
+// Code-split the two heaviest, least-visited branches: the course player
+// (pulls in the YouTube IFrame API) and the whole admin section (only ever
+// loaded by admins) — everyone else's initial bundle skips both.
+const CoursePlayerPage = lazy(() => import('../pages/CoursePlayerPage'));
+const AdminLayout = lazy(() => import('../components/admin/AdminLayout'));
+const AdminDashboardPage = lazy(() => import('../pages/admin/AdminDashboardPage'));
+const AdminUsersPage = lazy(() => import('../pages/admin/AdminUsersPage'));
+const AdminCoursesPage = lazy(() => import('../pages/admin/AdminCoursesPage'));
+const AdminCategoriesPage = lazy(() => import('../pages/admin/AdminCategoriesPage'));
+const AdminAnnouncementsPage = lazy(() => import('../pages/admin/AdminAnnouncementsPage'));
+const AdminPricingPage = lazy(() => import('../pages/admin/AdminPricingPage'));
+const AdminPromptCollectionPage = lazy(() => import('../pages/admin/AdminPromptCollectionPage'));
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center text-slate-400">Loading…</div>
+  );
+}
 
 export default function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/contact" element={<ContactPage />} />
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <StudentDashboardPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/courses/:id/player"
-        element={
-          <ProtectedRoute>
-            <CoursePlayerPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/profile"
-        element={
-          <ProtectedRoute>
-            <ProfilePage />
-          </ProtectedRoute>
-        }
-      />
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <StudentDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/courses/:id/player"
+          element={
+            <ProtectedRoute>
+              <CoursePlayerPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfilePage />
+            </ProtectedRoute>
+          }
+        />
 
-      <Route
-        path="/admin"
-        element={
-          <AdminRoute>
-            <AdminLayout />
-          </AdminRoute>
-        }
-      >
-        <Route index element={<AdminDashboardPage />} />
-        <Route path="users" element={<AdminUsersPage />} />
-        <Route path="courses" element={<AdminCoursesPage />} />
-        <Route path="categories" element={<AdminCategoriesPage />} />
-        <Route path="announcements" element={<AdminAnnouncementsPage />} />
-        <Route path="pricing" element={<AdminPricingPage />} />
-        <Route path="prompt-collection" element={<AdminPromptCollectionPage />} />
-      </Route>
-    </Routes>
+        <Route
+          path="/admin"
+          element={
+            <AdminRoute>
+              <AdminLayout />
+            </AdminRoute>
+          }
+        >
+          <Route index element={<AdminDashboardPage />} />
+          <Route path="users" element={<AdminUsersPage />} />
+          <Route path="courses" element={<AdminCoursesPage />} />
+          <Route path="categories" element={<AdminCategoriesPage />} />
+          <Route path="announcements" element={<AdminAnnouncementsPage />} />
+          <Route path="pricing" element={<AdminPricingPage />} />
+          <Route path="prompt-collection" element={<AdminPromptCollectionPage />} />
+        </Route>
+      </Routes>
+    </Suspense>
   );
 }
