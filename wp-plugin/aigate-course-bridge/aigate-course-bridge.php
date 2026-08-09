@@ -16,6 +16,7 @@ defined('ABSPATH') || exit;
 define('AIGATE_BRIDGE_NAMESPACE', 'aigate/v1');
 define('AIGATE_BRIDGE_COURSE_POST_TYPE', 'courses');
 define('AIGATE_BRIDGE_CATEGORY_TAXONOMY', 'course-category');
+define('AIGATE_BRIDGE_VIDEO_META_KEY', '_aigate_youtube_id');
 
 /**
  * Every route requires an authenticated request from a user who can manage_options
@@ -110,6 +111,7 @@ function aigate_bridge_serialize_course($post) {
         'categories' => array_map(function ($term) {
             return ['id' => $term->term_id, 'name' => $term->name, 'slug' => $term->slug];
         }, $terms),
+        'videoId'    => get_post_meta($post->ID, AIGATE_BRIDGE_VIDEO_META_KEY, true) ?: null,
         'createdAt'  => $post->post_date_gmt,
         'updatedAt'  => $post->post_modified_gmt,
     ];
@@ -165,6 +167,11 @@ function aigate_bridge_create_course(WP_REST_Request $request) {
         wp_set_object_terms($post_id, array_map('intval', $category_ids), AIGATE_BRIDGE_CATEGORY_TAXONOMY);
     }
 
+    $video_id = $request->get_param('videoId');
+    if ($video_id !== null) {
+        update_post_meta($post_id, AIGATE_BRIDGE_VIDEO_META_KEY, sanitize_text_field($video_id));
+    }
+
     return rest_ensure_response(aigate_bridge_serialize_course(get_post($post_id)));
 }
 
@@ -193,6 +200,11 @@ function aigate_bridge_update_course(WP_REST_Request $request) {
     $category_ids = $request->get_param('categoryIds');
     if (is_array($category_ids)) {
         wp_set_object_terms($post->ID, array_map('intval', $category_ids), AIGATE_BRIDGE_CATEGORY_TAXONOMY);
+    }
+
+    $video_id = $request->get_param('videoId');
+    if ($video_id !== null) {
+        update_post_meta($post->ID, AIGATE_BRIDGE_VIDEO_META_KEY, sanitize_text_field($video_id));
     }
 
     return rest_ensure_response(aigate_bridge_serialize_course(get_post($post->ID)));

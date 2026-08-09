@@ -13,6 +13,7 @@ export interface AuthContextValue {
   isLoading: boolean;
   login: (email: string, password: string, recaptchaToken: string) => Promise<PublicUser>;
   logout: () => Promise<void>;
+  setUser: (user: PublicUser) => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);

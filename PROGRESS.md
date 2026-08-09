@@ -60,7 +60,33 @@ Tracks phase-by-phase progress per `CLAUDE.md` section 8. Updated after each com
       (published only) and admin-only `listAdmin` (all statuses, for Phase 5). Full flow
       (login, logout, session restore, course grid error state) verified in-browser, not
       just typechecked.
-- [ ] **Phase 4 — Student dashboard + secure video player.**
+- [x] **Phase 4 — Student dashboard + secure video player.** Student dashboard: any
+      announcements + the course grid, reusing the same public course list (per CLAUDE.md
+      section 3, "ALL courses accessible to any student role user"). Secure video player
+      built against the YouTube IFrame API: `controls:0`/`disablekb:1` plus a transparent
+      overlay button (`pointer-events-none` on the mounted iframe) that intercepts every
+      click and right-click before it reaches YouTube's own UI — verified in-browser with
+      a real public video: playback, pause/seek/speed controls, and the blocked
+      context-menu all confirmed working, not just typechecked. Drifting watermark overlay
+      (student email, repositions every ~7s). Progress tracking: `course_progress` table,
+      reported every 15s and on completion (>=90% watched), gated by a short-lived
+      (10 min) `JWT_VIDEO_SECRET`-signed token scoped to `{user, courseId}` — verified the
+      ownership check rejects a token minted for a different course (403) and garbage
+      tokens (401), not just the happy path. One course = one YouTube video for now
+      (`videoId` extended through the companion WP plugin as post meta
+      `_aigate_youtube_id`); Tutor's own per-lesson curriculum isn't modeled — revisit if
+      the owner needs multiple videos per course. `videoId` is stripped from every
+      course list/detail response and only ever handed over by the dedicated
+      `/video-session` endpoint, so it never appears in the DOM before an authenticated,
+      per-session request. Added self-service `PATCH /api/users/me` (name/password only,
+      no role/email — can't self-promote) for the profile page; fixed a bug where
+      `AuthContext` didn't refresh after a profile save, so the header kept showing the
+      stale name until reload. `GET /api/courses/:id` (single-course read) was
+      unauthenticated in Phase 3 with no status filter — would've leaked draft course
+      content to anyone guessing an ID; gated behind `requireAuth`. Known gap: there's no
+      real public course-landing/detail page (CLAUDE.md section 3 lists one, but it isn't
+      assigned to any phase in section 8) — `get()` is admin-oriented for now, reused by
+      Phase 5's edit form.
 - [ ] **Phase 5 — Admin dashboard.**
 - [ ] **Phase 6 — WhatsApp floating button + logged-out Enroll redirect.**
 - [ ] **Phase 7 — Security hardening + performance pass.**

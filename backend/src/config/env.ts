@@ -25,6 +25,9 @@ export const env = {
   get jwtRefreshSecret() {
     return required('JWT_REFRESH_SECRET');
   },
+  get jwtVideoSecret() {
+    return required('JWT_VIDEO_SECRET');
+  },
   get databaseUrl() {
     return required('DATABASE_URL');
   },

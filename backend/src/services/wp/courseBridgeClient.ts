@@ -13,6 +13,11 @@ export interface WpCourse {
   content: string;
   thumbnail: string | null;
   categories: WpCategory[];
+  // YouTube video ID for the course player (Phase 4) — set by admins via the
+  // course form, stored as WP post meta. Not derived from Tutor LMS's own
+  // lesson/curriculum structure, which the companion plugin doesn't expose;
+  // one course = one video for now (see PROGRESS.md).
+  videoId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -39,6 +44,7 @@ export async function createCourse(input: {
   content?: string;
   status?: 'draft' | 'publish';
   categoryIds?: number[];
+  videoId?: string;
 }): Promise<WpCourse> {
   const { data } = await wpClient.post<WpCourse>(`${BASE}/courses`, input);
   return data;
@@ -51,6 +57,7 @@ export async function updateCourse(
     content: string;
     status: 'draft' | 'publish';
     categoryIds: number[];
+    videoId: string;
   }>,
 ): Promise<WpCourse> {
   const { data } = await wpClient.put<WpCourse>(`${BASE}/courses/${id}`, input);

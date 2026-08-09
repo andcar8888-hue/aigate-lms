@@ -20,6 +20,11 @@ export default function Header() {
           <NavLink to="/" end className={navLinkClass}>
             Home
           </NavLink>
+          {user && (
+            <NavLink to="/dashboard" className={navLinkClass}>
+              Dashboard
+            </NavLink>
+          )}
           <NavLink to="/contact" className={navLinkClass}>
             Contact
           </NavLink>
@@ -28,7 +33,12 @@ export default function Header() {
         <div className="flex items-center gap-4">
           {user ? (
             <>
-              <span className="hidden text-sm text-slate-600 sm:inline">Hi, {user.name}</span>
+              <Link
+                to="/profile"
+                className="hidden text-sm text-slate-600 hover:text-brand-700 sm:inline"
+              >
+                Hi, {user.name}
+              </Link>
               <button
                 type="button"
                 onClick={() => logout()}

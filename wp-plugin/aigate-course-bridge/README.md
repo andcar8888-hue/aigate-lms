@@ -28,5 +28,9 @@ REST namespace so the Node backend can do full course/category CRUD.
 | PUT    | `/wp-json/aigate/v1/categories/{id}` | Rename a category           |
 | DELETE | `/wp-json/aigate/v1/categories/{id}` | Delete a category           |
 
-Course body: `{ "title": string, "content"?: string, "status"?: "draft" | "publish", "categoryIds"?: number[] }`
+Course body: `{ "title": string, "content"?: string, "status"?: "draft" | "publish", "categoryIds"?: number[], "videoId"?: string }`
 Category body: `{ "name": string }`
+
+`videoId` is the YouTube video ID for the course player (Phase 4) — stored as post meta
+(`_aigate_youtube_id`), set via the admin course form. One course = one video for now; this
+plugin doesn't read Tutor's own lesson/curriculum structure.

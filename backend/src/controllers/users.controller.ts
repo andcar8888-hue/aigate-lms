@@ -24,6 +24,13 @@ const updateUserSchema = z.object({
   role: z.enum(['admin', 'student']).optional(),
 });
 
+// Deliberately narrower than updateUserSchema — no role or email, so a student
+// can't self-promote to admin or take over another account's email via profile edit.
+const updateSelfSchema = z.object({
+  name: z.string().min(1).optional(),
+  password: z.string().min(8).optional(),
+});
+
 export async function list(_req: Request, res: Response) {
   const users = await listUsers();
   res.json({ users: users.map(toPublicUser) });
@@ -70,6 +77,25 @@ export async function update(req: Request, res: Response) {
     name: parsed.data.name,
   });
 
+  if (!user) {
+    res.status(404).json({ error: 'User not found' });
+    return;
+  }
+  res.json({ user: toPublicUser(user) });
+}
+
+export async function updateMe(req: Request, res: Response) {
+  const parsed = updateSelfSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+
+  const passwordHash = parsed.data.password
+    ? await bcrypt.hash(parsed.data.password, 12)
+    : undefined;
+
+  const user = await updateUser(req.user!.id, { passwordHash, name: parsed.data.name });
   if (!user) {
     res.status(404).json({ error: 'User not found' });
     return;

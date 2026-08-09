@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { buildWhatsAppEnrollUrl } from '../lib/whatsapp';
 import type { Course } from '../types/course';
@@ -32,9 +33,12 @@ export default function CourseCard({ course }: { course: Course }) {
         <p className="flex-1 text-sm text-slate-600">{excerpt}</p>
 
         {user ? (
-          <span className="mt-2 w-fit rounded-md bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-600">
-            You have access
-          </span>
+          <Link
+            to={`/courses/${course.id}/player`}
+            className="mt-2 w-fit rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-slate-700"
+          >
+            Start Learning
+          </Link>
         ) : (
           <a
             href={buildWhatsAppEnrollUrl(course.title)}
