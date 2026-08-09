@@ -13,6 +13,56 @@ function formatTime(seconds: number): string {
   return `${m}:${s}`;
 }
 
+// Fullscreen API support varies just enough (older Safari still ships only the
+// webkit-prefixed methods) that a couple of narrow interface extensions are
+// simpler and safer than reaching for `any` at every call site.
+interface FullscreenCapableElement extends HTMLDivElement {
+  webkitRequestFullscreen?: () => void;
+}
+interface FullscreenCapableDocument extends Document {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => void;
+}
+
+function isDocFullscreen(): boolean {
+  const doc = document as FullscreenCapableDocument;
+  return Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+}
+
+function ExpandIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      <path d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9M20.25 20.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+    </svg>
+  );
+}
+
+function CompressIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      <path d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5M15 15l5.25 5.25" />
+    </svg>
+  );
+}
+
 interface VideoPlayerProps {
   youtubeId: string;
   watermarkLabel: string;
@@ -26,6 +76,7 @@ export default function VideoPlayer({
   initialSeekSeconds = 0,
   onProgress,
 }: VideoPlayerProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
   const pollIntervalRef = useRef<number | null>(null);
@@ -40,6 +91,7 @@ export default function VideoPlayer({
   const [qualities, setQualities] = useState<string[]>([]);
   const [quality, setQuality] = useState('default');
   const [watermarkPos, setWatermarkPos] = useState({ top: 10, left: 10 });
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   useEffect(() => {
     let destroyed = false;
@@ -61,6 +113,17 @@ export default function VideoPlayer({
         },
         events: {
           onReady: (event) => {
+            // The IFrame API replaces our mount div with its own <iframe>,
+            // discarding any classes we'd put on that div — it ships with
+            // fixed pixel dimensions (640x390) instead of filling the
+            // parent. Style the real iframe directly once it exists.
+            const iframe = event.target.getIframe();
+            iframe.style.position = 'absolute';
+            iframe.style.inset = '0';
+            iframe.style.width = '100%';
+            iframe.style.height = '100%';
+            iframe.style.pointerEvents = 'none';
+
             if (initialSeekSeconds > 0) event.target.seekTo(initialSeekSeconds, true);
             setDuration(event.target.getDuration());
             setQualities(event.target.getAvailableQualityLevels());
@@ -124,6 +187,20 @@ export default function VideoPlayer({
     };
   }, []);
 
+  // Keep our button/icon in sync with fullscreen state changed by any means —
+  // our own button, Escape, F11, or the browser's native exit control.
+  useEffect(() => {
+    function handleFullscreenChange() {
+      setIsFullscreen(isDocFullscreen());
+    }
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+    };
+  }, []);
+
   function togglePlay() {
     const player = playerRef.current;
     if (!player) return;
@@ -149,9 +226,36 @@ export default function VideoPlayer({
     playerRef.current?.setPlaybackQuality(q);
   }
 
+  // The container (video + watermark + controls) is the fullscreen target,
+  // not the bare iframe — that's what keeps the watermark and custom controls
+  // on top and visible while fullscreen, instead of just the raw video.
+  function toggleFullscreen() {
+    const el = containerRef.current as FullscreenCapableElement | null;
+    if (!el) return;
+
+    if (!isDocFullscreen()) {
+      if (el.requestFullscreen) el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } else {
+      const doc = document as FullscreenCapableDocument;
+      if (document.exitFullscreen) document.exitFullscreen();
+      else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+    }
+  }
+
   return (
-    <div className="w-full select-none overflow-hidden rounded-xl bg-black">
-      <div className="relative aspect-video w-full" onContextMenu={(e) => e.preventDefault()}>
+    <div
+      ref={containerRef}
+      className={
+        isFullscreen
+          ? 'flex h-full w-full select-none flex-col overflow-hidden bg-black'
+          : 'w-full select-none overflow-hidden rounded-xl bg-black'
+      }
+    >
+      <div
+        className={isFullscreen ? 'relative w-full flex-1' : 'relative aspect-video w-full'}
+        onContextMenu={(e) => e.preventDefault()}
+      >
         <div ref={mountRef} className="pointer-events-none absolute inset-0" />
 
         {/* Sits above the iframe and eats every click/right-click so the real
@@ -221,6 +325,15 @@ export default function VideoPlayer({
             ))}
           </select>
         )}
+
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          aria-label={isFullscreen ? 'Exit fullscreen' : 'Fill screen'}
+          className="rounded-md border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white"
+        >
+          {isFullscreen ? <CompressIcon /> : <ExpandIcon />}
+        </button>
       </div>
     </div>
   );

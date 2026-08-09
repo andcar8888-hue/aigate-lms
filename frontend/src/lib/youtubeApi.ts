@@ -11,6 +11,7 @@ export interface YTPlayer {
   getAvailablePlaybackRates(): number[];
   setPlaybackQuality(quality: string): void;
   getAvailableQualityLevels(): string[];
+  getIframe(): HTMLIFrameElement;
   destroy(): void;
 }
 
