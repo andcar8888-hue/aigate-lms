@@ -9,9 +9,6 @@ export function useCourses() {
       const { data } = await apiClient.get<{ courses: Course[] }>('/courses');
       return data.courses;
     },
-    // A 500 here means the WordPress companion plugin isn't reachable — retrying
-    // won't fix that, so fail fast instead of leaving the section blank for
-    // several seconds of exponential backoff.
     retry: false,
   });
 }

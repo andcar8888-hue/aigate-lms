@@ -1,5 +1,12 @@
 # AiGate Academy LMS — Project Brief for Claude Code
 
+> **Amendment (2026-08-10):** The original plan below treated WordPress + Tutor LMS as the
+> course content engine. The owner has since directed that this integration be dropped
+> entirely — courses, categories, and lessons live only in our own PostgreSQL database, with
+> YouTube video IDs pasted in manually per course via the admin panel. Sections 1, 2, 4.3, and
+> 6 below are superseded by this; they're left in place as a record of the original plan
+> rather than rewritten, since `PROGRESS.md` is the authoritative source for current status.
+
 ## 0. How to use this file
 Copy this whole folder to your local machine, `cd` into it, run `claude` (Claude Code CLI),
 and say: **"Read CLAUDE.md and start with Phase 1."**

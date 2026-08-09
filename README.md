@@ -1,7 +1,8 @@
 # AiGate Academy LMS
 
-Headless LMS for AiGate Academy: React frontend + Node/Express API layer, with
-WordPress + Tutor LMS as the course content engine (read/written via REST API).
+LMS for AiGate Academy: React frontend + Node/Express API layer, with courses, categories,
+and progress all stored in our own PostgreSQL database. Course videos are YouTube links pasted
+in manually per course — no WordPress/Tutor LMS integration.
 
 See [`CLAUDE.md`](./CLAUDE.md) for the full project brief, phased build plan, and
 [`PROGRESS.md`](./PROGRESS.md) for current status.
@@ -19,8 +20,8 @@ aigate-lms/
 ## Requirements
 
 - Node.js >= 20
-- PostgreSQL (local or hosted) for the backend database
-- A WordPress Application Password for `aigateacademy.com` (Tutor LMS REST access)
+- PostgreSQL (local or hosted) for the backend database — courses, categories, users,
+  everything
 
 ## Setup
 
@@ -37,12 +38,8 @@ npm run db:migrate --workspace backend
 npm run db:seed --workspace backend   # bootstraps the first admin, if ADMIN_SEED_* is set
 ```
 
-### WordPress companion plugin
-
-Tutor LMS Free doesn't expose course/category writes over REST, so course/category CRUD
-goes through a small companion plugin — see
-[`wp-plugin/aigate-course-bridge/README.md`](./wp-plugin/aigate-course-bridge/README.md)
-for install steps (done by the site owner in wp-admin, not by Claude Code).
+Courses and categories are managed entirely from the admin dashboard (`/admin/courses`,
+`/admin/categories`) — add a course, paste in its YouTube video ID, assign categories, done.
 
 ## Development
 

@@ -13,7 +13,7 @@ import {
 
 export default function AdminCategoriesPage() {
   const { data: categories, isLoading, isError, create, update, remove } = useAdminCategories();
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [newName, setNewName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -25,11 +25,11 @@ export default function AdminCategoriesPage() {
       await create.mutateAsync(newName);
       setNewName('');
     } catch {
-      setError('Could not create this category — WordPress may be unreachable.');
+      setError('Could not create this category — please try again.');
     }
   }
 
-  async function handleRename(id: number) {
+  async function handleRename(id: string) {
     setError(null);
     try {
       await update.mutateAsync({ id, name });
@@ -39,7 +39,7 @@ export default function AdminCategoriesPage() {
     }
   }
 
-  async function handleDelete(id: number) {
+  async function handleDelete(id: string) {
     if (!confirm('Delete this category?')) return;
     await remove.mutateAsync(id);
   }
@@ -84,7 +84,7 @@ export default function AdminCategoriesPage() {
             {isError && (
               <tr>
                 <td className={tdClass} colSpan={4}>
-                  Couldn't load categories — WordPress may be unreachable (see PROGRESS.md).
+                  Couldn't load categories — please try again.
                 </td>
               </tr>
             )}

@@ -67,16 +67,6 @@ export default function AdminDashboardPage() {
           to="/admin/pricing"
         />
       </div>
-
-      {courses.isError && (
-        <p className="mt-6 text-sm text-slate-500">
-          Course data needs the WordPress companion plugin installed on the live site — see{' '}
-          <code className="rounded bg-slate-100 px-1">
-            wp-plugin/aigate-course-bridge/README.md
-          </code>
-          .
-        </p>
-      )}
     </div>
   );
 }

@@ -31,9 +31,6 @@ export const env = {
   get databaseUrl() {
     return required('DATABASE_URL');
   },
-  wpApiBaseUrl: process.env.WP_API_BASE_URL ?? '',
-  wpAppUser: process.env.WP_APP_USER ?? '',
-  wpAppPassword: process.env.WP_APP_PASSWORD ?? '',
   recaptchaSecretKey: process.env.RECAPTCHA_SECRET_KEY ?? '',
   whatsappNumber: process.env.WHATSAPP_NUMBER ?? '',
 };

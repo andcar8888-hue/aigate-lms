@@ -2,7 +2,7 @@
   "name": "aigate-lms",
   "private": true,
   "version": "0.1.0",
-  "description": "AiGate Academy LMS monorepo — React frontend + Node/Express backend, headless on WordPress/Tutor LMS",
+  "description": "AiGate Academy LMS monorepo — React frontend + Node/Express backend, courses/categories/lessons stored entirely in Postgres",
   "workspaces": [
     "frontend",
     "backend"

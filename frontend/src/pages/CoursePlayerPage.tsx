@@ -18,7 +18,7 @@ interface ProgressResponse {
 export default function CoursePlayerPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
-  const courseId = Number(id);
+  const courseId = id as string;
 
   const sessionQuery = useQuery({
     queryKey: ['video-session', courseId],

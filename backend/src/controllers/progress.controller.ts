@@ -10,13 +10,13 @@ const updateProgressSchema = z.object({
 });
 
 export async function get(req: Request, res: Response) {
-  const courseId = Number(req.params.id);
+  const courseId = req.params.id as string;
   const progress = await getProgress(req.user!.id, courseId);
   res.json({ progress });
 }
 
 export async function update(req: Request, res: Response) {
-  const courseId = Number(req.params.id);
+  const courseId = req.params.id as string;
   const parsed = updateProgressSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.flatten() });

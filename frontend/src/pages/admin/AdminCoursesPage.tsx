@@ -18,7 +18,7 @@ interface FormState {
   title: string;
   content: string;
   status: 'draft' | 'publish';
-  categoryIds: number[];
+  categoryIds: string[];
   videoId: string;
 }
 
@@ -34,7 +34,7 @@ export default function AdminCoursesPage() {
   const { data: courses, isLoading, isError, create, update, remove } = useAdminCourses();
   const { data: categories } = useAdminCategories();
   const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,13 +52,13 @@ export default function AdminCoursesPage() {
       content: course.content,
       status: course.status === 'publish' ? 'publish' : 'draft',
       categoryIds: course.categories.map((c) => c.id),
-      videoId: course.videoId ?? '',
+      videoId: course.video_id ?? '',
     });
     setError(null);
     setShowForm(true);
   }
 
-  function toggleCategory(id: number) {
+  function toggleCategory(id: string) {
     setForm((f) => ({
       ...f,
       categoryIds: f.categoryIds.includes(id)
@@ -82,12 +82,12 @@ export default function AdminCoursesPage() {
       else await create.mutateAsync(input);
       setShowForm(false);
     } catch {
-      setError('Could not save this course — WordPress may be unreachable (see PROGRESS.md).');
+      setError('Could not save this course — please try again.');
     }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm('Delete this course? This trashes it in WordPress.')) return;
+  async function handleDelete(id: string) {
+    if (!confirm('Delete this course? This cannot be undone.')) return;
     await remove.mutateAsync(id);
   }
 
@@ -208,7 +208,7 @@ export default function AdminCoursesPage() {
             {isError && (
               <tr>
                 <td className={tdClass} colSpan={5}>
-                  Couldn't load courses — WordPress may be unreachable (see PROGRESS.md).
+                  Couldn't load courses — please try again.
                 </td>
               </tr>
             )}
@@ -224,7 +224,7 @@ export default function AdminCoursesPage() {
                 <td className={tdClass}>{course.title}</td>
                 <td className={`${tdClass} capitalize`}>{course.status}</td>
                 <td className={tdClass}>{course.categories.map((c) => c.name).join(', ')}</td>
-                <td className={tdClass}>{course.videoId ? 'Yes' : '—'}</td>
+                <td className={tdClass}>{course.video_id ? 'Yes' : '—'}</td>
                 <td className={`${tdClass} text-right`}>
                   <button type="button" onClick={() => startEdit(course)} className={editBtnClass}>
                     Edit

@@ -3,7 +3,7 @@ import { pool } from '../db/pool.js';
 export interface CourseProgress {
   id: string;
   user_id: string;
-  course_id: number;
+  course_id: string;
   position_seconds: number;
   completed_at: string | null;
   created_at: string;
@@ -12,7 +12,7 @@ export interface CourseProgress {
 
 export async function getProgress(
   userId: string,
-  courseId: number,
+  courseId: string,
 ): Promise<CourseProgress | null> {
   const { rows } = await pool.query<CourseProgress>(
     'SELECT * FROM course_progress WHERE user_id = $1 AND course_id = $2',
@@ -23,7 +23,7 @@ export async function getProgress(
 
 export async function upsertProgress(input: {
   userId: string;
-  courseId: number;
+  courseId: string;
   positionSeconds: number;
   completed: boolean;
 }): Promise<CourseProgress> {

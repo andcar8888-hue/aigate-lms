@@ -4,17 +4,59 @@ Tracks phase-by-phase progress per `CLAUDE.md` section 8. Updated after each com
 
 **All 8 phases are built and committed.** The codebase is feature-complete against the brief.
 What's left is entirely on the owner's side — see "Owner action items" below — not further
-building: installing the WordPress companion plugin on the live site, providing the logo/brand
-colors, confirming the Master Prompt Collection's real shape, and doing the one-time Hostinger
-+ GitHub secrets setup in `DEPLOYMENT.md` before the CI/CD pipeline can actually deploy.
+building: providing the logo/brand colors, confirming the Master Prompt Collection's real
+shape, and doing the one-time Hostinger + GitHub secrets setup in `DEPLOYMENT.md` before the
+CI/CD pipeline can actually deploy.
+
+## Architecture change — 2026-08-10: courses moved off WordPress entirely
+
+The original plan (see `CLAUDE.md` sections 1, 2, 4.3) treated WordPress + Tutor LMS as the
+course content engine, read/written via a companion REST plugin (`wp-plugin/`). The owner
+directed dropping this integration completely: courses, categories, and the course/category
+join table now live in our own Postgres schema (`backend/migrations/006`–`009`), managed
+entirely through `/admin/courses` and `/admin/categories`. YouTube video IDs are pasted in
+manually per course, exactly as before — that part of the design didn't change.
+
+What this took:
+- New tables: `categories`, `courses`, `course_categories` (join table), and `course_progress`
+  rebuilt with a real UUID FK into `courses` instead of a bare WordPress post ID integer.
+- New `course.repository.ts` / `category.repository.ts` (raw `pg` queries, same pattern as
+  every other repository in this codebase) replacing `services/wp/wpClient.ts` and
+  `services/wp/courseBridgeClient.ts`, both deleted along with `wp-plugin/` entirely.
+- Course/category IDs changed from WordPress's numeric post IDs to UUIDs — cascaded through
+  `progress.repository.ts`, `progress.controller.ts`, `videoSession.service.ts`, and every
+  frontend type/hook/page that touched a course or category ID.
+- The `TtlCache` utility (previously caching WP HTTP round-trips) was deleted — a local
+  Postgres query doesn't need a 60s cache in front of it the way an external REST call did.
+- Slug uniqueness (courses and categories both need one, previously WordPress's job) is now
+  handled by `backend/src/utils/slugify.ts`.
+- All the "WordPress unreachable, degrades gracefully" UI copy in the admin pages was removed
+  since that failure mode no longer exists — courses/categories now behave exactly like every
+  other resource in this app (pricing packages, announcements): a normal DB-backed CRUD
+  screen, no external dependency, no 500s from a companion service.
+
+What *didn't* change: the video-security design (`videoId` stripped from every course
+list/detail response, only handed over by the token-gated `/video-session` endpoint), the
+public/admin split on course reads (`listPublic` = published only, `listAdmin` = every
+status), and the one-course-one-video model. Those were storage-agnostic decisions in the
+first place.
+
+Deployment gets simpler as a result — see the (removed) WordPress steps that used to be in
+`DEPLOYMENT.md`. Hosting now only needs the Node backend + Postgres + Hostinger's Node.js
+hosting, nothing WordPress-related.
+
+Verified end-to-end after the refactor: created, edited (title/status/content/video ID),
+category-assigned, and deleted a course through the admin UI; confirmed it persisted correctly
+in Postgres via direct `psql` queries at each step; confirmed zero requests to any WordPress
+host occur anywhere in the app (there's no code path left that could make one — the WP client
+files are gone, not just unused).
 
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel
    "Setup Node.js App"). Deployment (Phase 8) targets this, not a VPS.
-2. **Tutor LMS version** — Free tier. Native REST API is limited, so Phase 2 will need a
-   small companion WordPress plugin to expose full course/category CRUD endpoints,
-   authenticated via WP Application Passwords.
+2. ~~**Tutor LMS version**~~ — Moot. Courses no longer touch WordPress at all (see the
+   architecture-change note above).
 3. **"Master Prompt Collection"** — Not yet decided by owner. Building as its own
    placeholder content model (title, description, list of items) for now; will revisit
    before Phase 5 admin UI is finalized.
@@ -41,29 +83,25 @@ colors, confirming the Master Prompt Collection's real shape, and doing the one-
       announcements, and the Master Prompt Collection placeholder. Switched Express to
       v5 (auto-forwards rejected promises from async handlers to error middleware — with
       every controller written as `async`, v4 would've required wrapping each one).
-      WP/Tutor course+category CRUD implemented against a companion WP plugin
-      (`wp-plugin/aigate-course-bridge/`) rather than guessing at Tutor Free's REST
-      surface, since it's confirmed limited — see that plugin's README for the owner's
-      install steps. Node-side proxy routes (`/api/courses`, `/api/categories`) cache
-      reads for 60s and invalidate on writes. All of the above tested end-to-end against
-      a local Postgres instance, not just typechecked.
+      Course/category CRUD originally went through a WordPress companion plugin here —
+      **superseded**, see the architecture-change note above; they're Postgres-native now.
 - [x] **Phase 3 — Frontend core.** Router + layout shell (sticky header with auth-aware
       nav, footer). `AuthContext`/`useAuth`: access token kept in memory only (never
       localStorage) with the httpOnly refresh cookie silently restoring the session on
       page load. Home page: hero, course grid wired to `GET /api/courses` (loading
-      skeleton / graceful "check back soon" error state / empty state — verified all
-      three in-browser), placeholder testimonials (flagged for replacement before
-      launch). Login page: email/password, honeypot field, reCAPTCHA v3 hook that
-      degrades to a dev placeholder token when `VITE_RECAPTCHA_SITE_KEY` is unset,
-      mirroring the backend's dev bypass. Contact page: WhatsApp link only — no fake
-      contact form, since there's no backend endpoint for one. Pulled the "Enroll Now" ->
-      WhatsApp redirect forward from Phase 6 onto the course card CTA itself, since a
-      dead button on the course grid would look broken; Phase 6 now only needs the
-      floating chat button. Fixed a Phase 2 bug caught while building this: `/api/courses`
-      and `/api/categories` list reads required auth, which contradicts CLAUDE.md section
-      3 (the Home page course grid must be visible to logged-out visitors — that's the
-      whole reason the WhatsApp redirect exists). Split into public `listPublic`
-      (published only) and admin-only `listAdmin` (all statuses, for Phase 5). Full flow
+      skeleton / error state / empty state — verified all three in-browser), placeholder
+      testimonials (flagged for replacement before launch). Login page: email/password,
+      honeypot field, reCAPTCHA v3 hook that degrades to a dev placeholder token when
+      `VITE_RECAPTCHA_SITE_KEY` is unset, mirroring the backend's dev bypass. Contact
+      page: WhatsApp link only — no fake contact form, since there's no backend endpoint
+      for one. Pulled the "Enroll Now" -> WhatsApp redirect forward from Phase 6 onto the
+      course card CTA itself, since a dead button on the course grid would look broken;
+      Phase 6 now only needs the floating chat button. Fixed a Phase 2 bug caught while
+      building this: `/api/courses` and `/api/categories` list reads required auth, which
+      contradicts CLAUDE.md section 3 (the Home page course grid must be visible to
+      logged-out visitors — that's the whole reason the WhatsApp redirect exists). Split
+      into public `listPublic` (published only) and admin-only `listAdmin` (all statuses,
+      for Phase 5) — this split survived the later move off WordPress unchanged. Full flow
       (login, logout, session restore, course grid error state) verified in-browser, not
       just typechecked.
 - [x] **Phase 4 — Student dashboard + secure video player.** Student dashboard: any
@@ -78,10 +116,9 @@ colors, confirming the Master Prompt Collection's real shape, and doing the one-
       reported every 15s and on completion (>=90% watched), gated by a short-lived
       (10 min) `JWT_VIDEO_SECRET`-signed token scoped to `{user, courseId}` — verified the
       ownership check rejects a token minted for a different course (403) and garbage
-      tokens (401), not just the happy path. One course = one YouTube video for now
-      (`videoId` extended through the companion WP plugin as post meta
-      `_aigate_youtube_id`); Tutor's own per-lesson curriculum isn't modeled — revisit if
-      the owner needs multiple videos per course. `videoId` is stripped from every
+      tokens (401), not just the happy path. One course = one YouTube video (admin pastes
+      the ID in manually — `courses.video_id` column, originally WP post meta, now a plain
+      column after the architecture change above). `video_id` is stripped from every
       course list/detail response and only ever handed over by the dedicated
       `/video-session` endpoint, so it never appears in the DOM before an authenticated,
       per-session request. Added self-service `PATCH /api/users/me` (name/password only,
@@ -96,17 +133,16 @@ colors, confirming the Master Prompt Collection's real shape, and doing the one-
 - [x] **Phase 5 — Admin dashboard.** `/admin/*` nested routes behind `AdminRoute` (redirects
       non-admins to `/dashboard`, unauthenticated visitors to `/login` — verified both
       in-browser with a real student account) + `AdminLayout` sidebar. Overview page with
-      stat cards (users/courses/announcements/pricing counts, courses card degrading to
-      "Unavailable" when WP is unreachable rather than showing a broken 0). Full CRUD UI
-      for Users (role assignment, self-delete disabled), Announcements, Pricing Packages
-      (cents ⇄ display-currency conversion verified round-trips correctly through the edit
-      form), Master Prompt Collection, Categories, and Courses (title/description/status/
-      category checkboxes/YouTube video ID). All six verified end-to-end in-browser: created
-      a user and an announcement through the admin UI and confirmed the announcement
-      appeared on the student dashboard immediately: confirmed the seeded "All-in-One
-      Package" renders with the exact strikethrough/discount/badge from CLAUDE.md section
-      4; confirmed Courses/Categories show the same graceful WP-unreachable state as the
-      public pages rather than crashing, both on list and on a failed create submission.
+      stat cards (users/courses/announcements/pricing counts). Full CRUD UI for Users (role
+      assignment, self-delete disabled), Announcements, Pricing Packages (cents ⇄
+      display-currency conversion verified round-trips correctly through the edit form),
+      Master Prompt Collection, Categories, and Courses (title/description/status/category
+      checkboxes/YouTube video ID). All six verified end-to-end in-browser: created a user
+      and an announcement through the admin UI and confirmed the announcement appeared on
+      the student dashboard immediately; confirmed the seeded "All-in-One Package" renders
+      with the exact strikethrough/discount/badge from CLAUDE.md section 4. (Courses/
+      Categories originally had a WordPress-unreachable degraded state here — moot after
+      the architecture change; see that note above.)
 - [x] **Phase 6 — WhatsApp floating button + logged-out Enroll redirect.** Floating
       bottom-right WhatsApp chat button added in `Layout.tsx`, so it's on every page
       (public, student, and admin) — verified in-browser on Home, Login, and at mobile
@@ -156,7 +192,9 @@ colors, confirming the Master Prompt Collection's real shape, and doing the one-
       without an SPA fallback rule, directly visiting or refreshing any client-side
       route (e.g. `/dashboard`) 404s. Third-party Action versions
       (`burnett01/rsync-deployments`, `appleboy/ssh-action`) were checked against
-      their actual current releases rather than guessed.
+      their actual current releases rather than guessed. No WordPress env vars are
+      needed here after the architecture change above — deployment is just the Node
+      backend + Postgres.
       **What's NOT done, and can't be by Claude Code**: an actual live deployment.
       That needs real Hostinger SSH credentials, a provisioned database, and GitHub
       repo secrets/variables that only the owner can create — see `DEPLOYMENT.md` for
@@ -169,23 +207,18 @@ colors, confirming the Master Prompt Collection's real shape, and doing the one-
 Everything Claude Code can do without credentials or decisions only the owner can make is
 done. What's left, in rough priority order:
 
-1. **Install the WordPress companion plugin** (`wp-plugin/aigate-course-bridge/`) on the live
-   site and set `WP_APP_USER`/`WP_APP_PASSWORD` — see that plugin's README. Not done by Claude
-   Code since wp-admin is never logged into directly. Until then, `/api/courses` and
-   `/api/categories` 500 by design (verified locally: the error surfaces cleanly, it doesn't
-   hang or fail silently) — every admin/student page that touches courses degrades gracefully
-   in the meantime rather than crashing.
-2. **Hostinger + GitHub Actions setup** for Phase 8's CI/CD to actually deploy — see
+1. **Hostinger + GitHub Actions setup** for Phase 8's CI/CD to actually deploy — see
    `DEPLOYMENT.md` for the full one-time checklist (hPanel Node.js App, SSH keys, database,
    GitHub secrets/variables). The workflow itself is done and tested locally; only the live
    credentials are missing.
-3. **Logo + brand hex colors** — drop the file in `/assets/brand/`; Tailwind is currently on a
+2. **Logo + brand hex colors** — drop the file in `/assets/brand/`; Tailwind is currently on a
    placeholder blue palette (`frontend/tailwind.config.js` → `theme.extend.colors.brand`).
-4. **Confirm the Master Prompt Collection's real content shape** (open question #3) — currently
+3. **Confirm the Master Prompt Collection's real content shape** (open question #3) — currently
    a generic title/content/category placeholder model.
-5. **Rotate the WordPress admin password** (flagged in `README-START-HERE.md` step 6) if not
-   already done — it was shared in chat prior to this project starting.
-6. Once courses exist with real content, revisit whether a genuine public course-landing page
+4. **Rotate the WordPress admin password** (flagged in `README-START-HERE.md` step 6) if not
+   already done — it was shared in chat prior to this project starting. Still worth doing even
+   though the app no longer connects to WordPress, since it was shared as a live credential.
+5. Once courses exist with real content, revisit whether a genuine public course-landing page
    is still needed (see the Phase 4 entry above — `GET /api/courses/:id` is admin-oriented for
    now) and replace the placeholder testimonials on the Home page before launch.
 
@@ -193,9 +226,11 @@ done. What's left, in rough priority order:
 
 - Backend DB choice: PostgreSQL (per `.env.example` `DATABASE_URL`) — decided in Phase 1
   scaffold since data shape (users, sessions, pricing packages, announcements) is
-  relational.
+  relational. As of the 2026-08-10 architecture change, courses/categories live there too —
+  there is no external content store anymore.
 - Local dev Postgres: created a `aigate_lms_dev` database via the Homebrew
   `postgresql@16` service already running on this machine to test every phase end-to-end
-  (login, single-session invalidation, all CRUD routes, admin UI, rate limiting). `.env`
-  (gitignored) points at it with placeholder-strength secrets — fine for local dev, must be
-  replaced with real secrets per `DEPLOYMENT.md` before any real deployment.
+  (login, single-session invalidation, all CRUD routes, admin UI, rate limiting, and the
+  course/category refactor). `.env` (gitignored) points at it with placeholder-strength
+  secrets — fine for local dev, must be replaced with real secrets per `DEPLOYMENT.md`
+  before any real deployment.

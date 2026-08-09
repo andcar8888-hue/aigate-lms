@@ -30,9 +30,7 @@ hosting feature.
    `.env.example` at the repo root: `NODE_ENV=production`, `PORT` (hPanel usually sets this
    for you), `CORS_ORIGIN` (your frontend's URL), `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`,
    `JWT_VIDEO_SECRET` (three different random strings — `openssl rand -base64 48` each),
-   `DATABASE_URL` (see step 2 below), `WP_API_BASE_URL`, `WP_APP_USER`, `WP_APP_PASSWORD`
-   (from the WordPress companion plugin setup — see
-   `wp-plugin/aigate-course-bridge/README.md`), `RECAPTCHA_SECRET_KEY`, `WHATSAPP_NUMBER`.
+   `DATABASE_URL` (see step 2 below), `RECAPTCHA_SECRET_KEY`, `WHATSAPP_NUMBER`.
 7. Enable **SSH access** for the account if not already on (Premium/Business plans include
    this — check hPanel → Advanced → SSH Access). Generate a dedicated deploy keypair
    (`ssh-keygen -t ed25519 -C "github-actions-deploy"`) and add the **public** key via

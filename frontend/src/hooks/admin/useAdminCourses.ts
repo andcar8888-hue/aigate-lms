@@ -6,7 +6,7 @@ export interface CourseInput {
   title: string;
   content?: string;
   status?: 'draft' | 'publish';
-  categoryIds?: number[];
+  categoryIds?: string[];
   videoId?: string;
 }
 
@@ -33,13 +33,13 @@ export function useAdminCourses() {
   });
 
   const update = useMutation({
-    mutationFn: ({ id, ...input }: Partial<CourseInput> & { id: number }) =>
+    mutationFn: ({ id, ...input }: Partial<CourseInput> & { id: string }) =>
       apiClient.patch(`/courses/${id}`, input),
     onSuccess: invalidate,
   });
 
   const remove = useMutation({
-    mutationFn: (id: number) => apiClient.delete(`/courses/${id}`),
+    mutationFn: (id: string) => apiClient.delete(`/courses/${id}`),
     onSuccess: invalidate,
   });
 

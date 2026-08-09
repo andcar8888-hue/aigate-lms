@@ -22,13 +22,13 @@ export function useAdminCategories() {
   });
 
   const update = useMutation({
-    mutationFn: ({ id, name }: { id: number; name: string }) =>
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
       apiClient.patch(`/categories/${id}`, { name }),
     onSuccess: invalidate,
   });
 
   const remove = useMutation({
-    mutationFn: (id: number) => apiClient.delete(`/categories/${id}`),
+    mutationFn: (id: string) => apiClient.delete(`/categories/${id}`),
     onSuccess: invalidate,
   });
 
