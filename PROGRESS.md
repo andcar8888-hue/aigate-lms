@@ -2,6 +2,12 @@
 
 Tracks phase-by-phase progress per `CLAUDE.md` section 8. Updated after each completed phase.
 
+**All 8 phases are built and committed.** The codebase is feature-complete against the brief.
+What's left is entirely on the owner's side — see "Owner action items" below — not further
+building: installing the WordPress companion plugin on the live site, providing the logo/brand
+colors, confirming the Master Prompt Collection's real shape, and doing the one-time Hostinger
++ GitHub secrets setup in `DEPLOYMENT.md` before the CI/CD pipeline can actually deploy.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel
@@ -135,23 +141,61 @@ Tracks phase-by-phase progress per `CLAUDE.md` section 8. Updated after each com
       (header/main/footer/nav, heading hierarchy) was already in place from Phase 3.
       Lighthouse itself wasn't run (no deployed URL yet to audit against) — worth doing
       once Phase 8 ships something live.
-- [ ] **Phase 8 — CI/CD pipeline to Hostinger + first deploy.**
+- [x] **Phase 8 — CI/CD pipeline (built) + first deploy (owner action needed).**
+      `.github/workflows/deploy.yml`: on every push/PR — install, lint, `npm audit
+      --audit-level=high`, build both apps — verified this whole sequence locally
+      end-to-end (`npm ci`, lint, audit, both builds, including a production-style
+      frontend build with real `VITE_*` env vars, confirming they actually get baked
+      into the output bundle). On push to `main` (or manual dispatch), a second job
+      rsyncs the builds to Hostinger over SSH, runs migrations, and touches
+      `tmp/restart.txt` (the standard cPanel/Passenger convention), then curls the
+      health endpoint as a smoke test if configured. The deploy job checks for
+      `HOSTINGER_SSH_HOST` and skips itself cleanly (not a failure) if it's unset, so
+      this is safe to have merged before Hostinger is wired up. Added
+      `frontend/public/.htaccess` — Hostinger's static hosting is Apache-based, and
+      without an SPA fallback rule, directly visiting or refreshing any client-side
+      route (e.g. `/dashboard`) 404s. Third-party Action versions
+      (`burnett01/rsync-deployments`, `appleboy/ssh-action`) were checked against
+      their actual current releases rather than guessed.
+      **What's NOT done, and can't be by Claude Code**: an actual live deployment.
+      That needs real Hostinger SSH credentials, a provisioned database, and GitHub
+      repo secrets/variables that only the owner can create — see `DEPLOYMENT.md` for
+      the exact one-time setup steps. Once those exist, the next push to `main`
+      deploys and smoke-tests automatically; no further action needed from Claude
+      Code at that point.
+
+## Owner action items
+
+Everything Claude Code can do without credentials or decisions only the owner can make is
+done. What's left, in rough priority order:
+
+1. **Install the WordPress companion plugin** (`wp-plugin/aigate-course-bridge/`) on the live
+   site and set `WP_APP_USER`/`WP_APP_PASSWORD` — see that plugin's README. Not done by Claude
+   Code since wp-admin is never logged into directly. Until then, `/api/courses` and
+   `/api/categories` 500 by design (verified locally: the error surfaces cleanly, it doesn't
+   hang or fail silently) — every admin/student page that touches courses degrades gracefully
+   in the meantime rather than crashing.
+2. **Hostinger + GitHub Actions setup** for Phase 8's CI/CD to actually deploy — see
+   `DEPLOYMENT.md` for the full one-time checklist (hPanel Node.js App, SSH keys, database,
+   GitHub secrets/variables). The workflow itself is done and tested locally; only the live
+   credentials are missing.
+3. **Logo + brand hex colors** — drop the file in `/assets/brand/`; Tailwind is currently on a
+   placeholder blue palette (`frontend/tailwind.config.js` → `theme.extend.colors.brand`).
+4. **Confirm the Master Prompt Collection's real content shape** (open question #3) — currently
+   a generic title/content/category placeholder model.
+5. **Rotate the WordPress admin password** (flagged in `README-START-HERE.md` step 6) if not
+   already done — it was shared in chat prior to this project starting.
+6. Once courses exist with real content, revisit whether a genuine public course-landing page
+   is still needed (see the Phase 4 entry above — `GET /api/courses/:id` is admin-oriented for
+   now) and replace the placeholder testimonials on the Home page before launch.
 
 ## Notes for next session
 
 - Backend DB choice: PostgreSQL (per `.env.example` `DATABASE_URL`) — decided in Phase 1
   scaffold since data shape (users, sessions, pricing packages, announcements) is
   relational.
-- Rotate the WordPress admin password (flagged in `README-START-HERE.md` step 6) if not
-  already done — it was shared in chat prior to this project starting.
-- **Owner action needed before courses/categories work end-to-end**: install
-  `wp-plugin/aigate-course-bridge/` on the live site and set `WP_APP_USER` /
-  `WP_APP_PASSWORD` in `.env` (see that plugin's README). Not done by Claude Code — per
-  CLAUDE.md, wp-admin is never logged into directly. Until then `/api/courses` and
-  `/api/categories` will fail with a 500 from the WP call, by design (verified locally —
-  the error surfaces cleanly rather than hanging, it isn't silently swallowed).
 - Local dev Postgres: created a `aigate_lms_dev` database via the Homebrew
-  `postgresql@16` service already running on this machine to test Phase 2 end-to-end
-  (login, single-session invalidation, all CRUD routes). `.env` (gitignored) points at
-  it with placeholder-strength secrets — fine for local dev, must be replaced before any
-  real deployment.
+  `postgresql@16` service already running on this machine to test every phase end-to-end
+  (login, single-session invalidation, all CRUD routes, admin UI, rate limiting). `.env`
+  (gitignored) points at it with placeholder-strength secrets — fine for local dev, must be
+  replaced with real secrets per `DEPLOYMENT.md` before any real deployment.

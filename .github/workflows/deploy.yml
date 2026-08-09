@@ -1,0 +1,140 @@
+name: Build, test, and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+
+      - name: Build backend
+        run: npm run build:backend
+
+      - name: Build frontend
+        run: npm run build:frontend
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_RECAPTCHA_SITE_KEY: ${{ vars.VITE_RECAPTCHA_SITE_KEY }}
+          VITE_WHATSAPP_NUMBER: ${{ vars.VITE_WHATSAPP_NUMBER }}
+
+      - name: Upload frontend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 1
+
+      - name: Upload backend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-dist
+          path: |
+            backend/dist
+            backend/package.json
+            backend/package-lock.json
+            backend/migrations
+          retention-days: 1
+
+  # Only runs on an actual push to main (not PRs), and only once the checks
+  # above pass. Needs HOSTINGER_SSH_HOST / HOSTINGER_SSH_USER /
+  # HOSTINGER_SSH_KEY / HOSTINGER_SSH_PORT secrets and the
+  # BACKEND_APP_PATH / FRONTEND_DOC_ROOT variables set in the repo before it
+  # can do anything — see DEPLOYMENT.md. Skips cleanly (not a failure) if the
+  # SSH host secret isn't configured, so this workflow is safe to merge
+  # before Hostinger access is wired up.
+  deploy:
+    needs: build-and-test
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check deploy secrets are configured
+        id: check
+        run: |
+          if [ -z "${{ secrets.HOSTINGER_SSH_HOST }}" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::HOSTINGER_SSH_HOST secret not set — skipping deploy. See DEPLOYMENT.md."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v4
+        if: steps.check.outputs.configured == 'true'
+        with:
+          name: frontend-dist
+          path: frontend-dist
+
+      - uses: actions/download-artifact@v4
+        if: steps.check.outputs.configured == 'true'
+        with:
+          name: backend-dist
+          path: backend-dist
+
+      - name: Deploy frontend (static build) via rsync/SSH
+        if: steps.check.outputs.configured == 'true'
+        uses: burnett01/rsync-deployments@7.0.2
+        with:
+          switches: -avzr --delete
+          path: frontend-dist/
+          remote_path: ${{ vars.FRONTEND_DOC_ROOT }}
+          remote_host: ${{ secrets.HOSTINGER_SSH_HOST }}
+          remote_port: ${{ secrets.HOSTINGER_SSH_PORT }}
+          remote_user: ${{ secrets.HOSTINGER_SSH_USER }}
+          remote_key: ${{ secrets.HOSTINGER_SSH_KEY }}
+
+      - name: Deploy backend build via rsync/SSH
+        if: steps.check.outputs.configured == 'true'
+        uses: burnett01/rsync-deployments@7.0.2
+        with:
+          switches: -avzr --delete --exclude=.env
+          path: backend-dist/
+          remote_path: ${{ vars.BACKEND_APP_PATH }}
+          remote_host: ${{ secrets.HOSTINGER_SSH_HOST }}
+          remote_port: ${{ secrets.HOSTINGER_SSH_PORT }}
+          remote_user: ${{ secrets.HOSTINGER_SSH_USER }}
+          remote_key: ${{ secrets.HOSTINGER_SSH_KEY }}
+
+      - name: Install production deps + run migrations + restart app
+        if: steps.check.outputs.configured == 'true'
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.HOSTINGER_SSH_HOST }}
+          port: ${{ secrets.HOSTINGER_SSH_PORT }}
+          username: ${{ secrets.HOSTINGER_SSH_USER }}
+          key: ${{ secrets.HOSTINGER_SSH_KEY }}
+          script: |
+            set -e
+            cd "${{ vars.BACKEND_APP_PATH }}"
+            npm ci --omit=dev
+            npm run db:migrate
+            mkdir -p tmp && touch tmp/restart.txt
+
+      - name: Smoke test
+        if: steps.check.outputs.configured == 'true' && vars.BACKEND_HEALTH_URL != ''
+        run: |
+          sleep 10
+          status=$(curl -s -o /dev/null -w "%{http_code}" "${{ vars.BACKEND_HEALTH_URL }}")
+          if [ "$status" != "200" ]; then
+            echo "::error::Smoke test failed — /api/health returned $status"
+            exit 1
+          fi
+          echo "Smoke test passed — /api/health returned 200"

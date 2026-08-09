@@ -61,4 +61,6 @@ npm run format
 ## Deployment
 
 Hostinger shared plan with Node.js hosting (hPanel "Setup Node.js App"). CI/CD via
-GitHub Actions on push to `main` — see Phase 8 in `CLAUDE.md`.
+GitHub Actions (`.github/workflows/deploy.yml`) on push to `main` — see
+[`DEPLOYMENT.md`](./DEPLOYMENT.md) for the one-time Hostinger + GitHub secrets setup
+required before it can deploy.
