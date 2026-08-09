@@ -23,6 +23,7 @@ interface FormState {
   status: 'draft' | 'publish';
   categoryIds: string[];
   featuredImage: string | null;
+  certificateImage: string | null;
 }
 
 const emptyForm: FormState = {
@@ -31,6 +32,7 @@ const emptyForm: FormState = {
   status: 'draft',
   categoryIds: [],
   featuredImage: null,
+  certificateImage: null,
 };
 
 export default function AdminCoursesPage() {
@@ -41,6 +43,7 @@ export default function AdminCoursesPage() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const [imageUploading, setImageUploading] = useState(false);
+  const [certImageUploading, setCertImageUploading] = useState(false);
 
   function startCreate() {
     setEditingId(null);
@@ -57,6 +60,7 @@ export default function AdminCoursesPage() {
       status: course.status === 'publish' ? 'publish' : 'draft',
       categoryIds: course.categories.map((c) => c.id),
       featuredImage: course.featured_image,
+      certificateImage: course.certificate_image,
     });
     setError(null);
     setShowForm(true);
@@ -72,6 +76,19 @@ export default function AdminCoursesPage() {
       setError('Image upload failed — please try again.');
     } finally {
       setImageUploading(false);
+    }
+  }
+
+  async function handleCertImageFile(file: File) {
+    setCertImageUploading(true);
+    setError(null);
+    try {
+      const url = await uploadImage(file);
+      setForm((f) => ({ ...f, certificateImage: url }));
+    } catch {
+      setError('Certificate image upload failed — please try again.');
+    } finally {
+      setCertImageUploading(false);
     }
   }
 
@@ -93,6 +110,7 @@ export default function AdminCoursesPage() {
       status: form.status,
       categoryIds: form.categoryIds,
       featuredImage: form.featuredImage,
+      certificateImage: form.certificateImage,
     };
     try {
       if (editingId) await update.mutateAsync({ id: editingId, ...input });
@@ -154,6 +172,30 @@ export default function AdminCoursesPage() {
             )}
           </div>
           <div>
+            <label className={labelClass}>Certificate image (optional)</label>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Shown locked to students until they complete every lesson, then unlocked with a
+              "Request Your Certificate" button.
+            </p>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleCertImageFile(file);
+              }}
+              className="mt-1 block text-sm text-slate-600"
+            />
+            {certImageUploading && <p className="mt-1 text-xs text-slate-400">Uploading…</p>}
+            {form.certificateImage && !certImageUploading && (
+              <img
+                src={toUploadUrl(form.certificateImage)}
+                alt=""
+                className="mt-2 h-24 w-40 rounded-md object-cover"
+              />
+            )}
+          </div>
+          <div>
             <label className={labelClass}>Description</label>
             <textarea
               rows={3}
@@ -198,7 +240,7 @@ export default function AdminCoursesPage() {
           <div className="flex gap-2">
             <button
               type="submit"
-              disabled={create.isPending || update.isPending || imageUploading}
+              disabled={create.isPending || update.isPending || imageUploading || certImageUploading}
               className={primaryBtnClass}
             >
               {editingId ? 'Save changes' : 'Create course'}

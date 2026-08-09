@@ -8,6 +8,7 @@ const courseSchema = z.object({
   status: z.enum(['draft', 'publish']).optional(),
   categoryIds: z.array(z.string()).optional(),
   featuredImage: z.string().nullable().optional(),
+  certificateImage: z.string().nullable().optional(),
 });
 
 const updateCourseSchema = courseSchema.partial();

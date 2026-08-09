@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useCourses } from '../hooks/useCourses';
 import CourseCard from '../components/CourseCard';
+import logo from '../assets/brand/logo.png';
 
 // Placeholder copy only — replace with real student testimonials before launch.
 const TESTIMONIALS = [
@@ -34,28 +35,58 @@ export default function HomePage() {
 
   return (
     <>
-      <section className="bg-gradient-to-b from-brand-50 to-white">
-        <div className="mx-auto max-w-6xl px-4 py-20 text-center sm:px-6 sm:py-28">
-          <h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
-            Learn the skills that move you forward
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-600">
-            AiGate Academy offers practical, instructor-led courses designed to get you real results
-            — not just certificates.
-          </p>
-          <div className="mt-8 flex justify-center gap-3">
-            <a
-              href="#courses"
-              className="rounded-md bg-brand-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
-            >
-              Browse Courses
-            </a>
-            <Link
-              to="/contact"
-              className="rounded-md border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-            >
-              Contact Us
-            </Link>
+      <section className="relative overflow-hidden bg-white">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-2">
+          <div>
+            <span className="inline-block rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand-700">
+              AI-powered learning
+            </span>
+            <h1 className="mt-4 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+              Learn the skills that move you forward
+            </h1>
+            <p className="mt-4 max-w-lg text-lg text-slate-600">
+              AiGate Academy offers practical, instructor-led courses designed to get you real
+              results — not just certificates.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a
+                href="#courses"
+                className="rounded-md bg-brand-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
+              >
+                Browse Courses
+              </a>
+              <Link
+                to="/contact"
+                className="rounded-md border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                Contact Us
+              </Link>
+            </div>
+          </div>
+
+          <div className="relative mx-auto w-full max-w-sm lg:max-w-none">
+            <div className="absolute -left-10 -top-10 h-56 w-56 rounded-full bg-brand-200/50 blur-3xl" />
+            <div className="absolute -bottom-10 -right-6 h-56 w-56 rounded-full bg-accent-200/60 blur-3xl" />
+
+            <div className="relative rounded-2xl border border-slate-200 bg-white p-10 shadow-xl">
+              <img
+                src={logo}
+                alt="AiGate Academy"
+                className="mx-auto h-32 w-32 object-contain"
+              />
+              <p className="mt-6 text-center text-sm font-medium text-slate-500">
+                Practical, project-based courses
+              </p>
+
+              <div className="absolute -left-6 top-8 hidden rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg sm:block">
+                <p className="text-lg font-bold text-brand-700">100%</p>
+                <p className="text-xs text-slate-500">Practical projects</p>
+              </div>
+              <div className="absolute -right-6 bottom-8 hidden rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg sm:block">
+                <p className="text-lg font-bold text-accent-600">Certificate</p>
+                <p className="text-xs text-slate-500">On completion</p>
+              </div>
+            </div>
           </div>
         </div>
       </section>

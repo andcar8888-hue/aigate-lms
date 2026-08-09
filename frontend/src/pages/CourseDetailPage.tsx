@@ -2,7 +2,30 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, toUploadUrl } from '../lib/apiClient';
 import { useLessons } from '../hooks/useLessons';
+import { buildWhatsAppCertificateRequestUrl } from '../lib/whatsapp';
 import type { Course } from '../types/course';
+
+function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <rect
+        x="5"
+        y="11"
+        width="14"
+        height="9"
+        rx="1.5"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M8 11V7.5a4 4 0 0 1 8 0V11"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 export default function CourseDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +41,9 @@ export default function CourseDetailPage() {
   });
 
   const lessonsQuery = useLessons(courseId);
+
+  const lessons = lessonsQuery.data ?? [];
+  const courseCompleted = lessons.length > 0 && lessons.every((l) => l.completed);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
@@ -84,6 +110,37 @@ export default function CourseDetailPage() {
           </Link>
         ))}
       </div>
+
+      {courseQuery.data?.certificate_image && (
+        <div className="mt-8">
+          <h2 className="text-lg font-semibold text-slate-900">Certificate</h2>
+          <div className="relative mt-4 w-full max-w-sm overflow-hidden rounded-xl border border-slate-200">
+            <img
+              src={toUploadUrl(courseQuery.data.certificate_image)}
+              alt="Course certificate"
+              className="aspect-[4/3] w-full object-cover"
+            />
+            {!courseCompleted && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900/70 text-white backdrop-blur-sm">
+                <LockIcon className="h-8 w-8" />
+                <p className="px-4 text-center text-xs font-medium">
+                  Complete all lessons to unlock
+                </p>
+              </div>
+            )}
+          </div>
+          {courseCompleted && (
+            <a
+              href={buildWhatsAppCertificateRequestUrl(courseQuery.data.title)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-flex items-center gap-2 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
+            >
+              Request Your Certificate
+            </a>
+          )}
+        </div>
+      )}
     </div>
   );
 }

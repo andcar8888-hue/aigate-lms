@@ -156,6 +156,65 @@ styling. Frontend and backend both typecheck/build clean.
 
 Open question #4 below is now resolved by this work.
 
+## Feature — 2026-08-10: Course completion certificate (locked → WhatsApp request)
+
+Owner request: an optional certificate image per course, shown locked to a student until they
+finish every lesson, then unlocked with a button that opens WhatsApp with a prefilled
+certificate-request message.
+
+What this took:
+- Another purely additive column, `courses.certificate_image` (migration
+  `014_course_certificate_image.sql`), following the exact same pattern as `featured_image` a
+  few commits earlier — same repository/controller/admin-form/upload wiring, just a second
+  independent field (separate upload input, separate uploading-state, separate preview) so the
+  two images can be set independently.
+- No new backend concept for "course completed" — the lesson list endpoint already returns a
+  `completed` boolean per lesson (from the lessons feature's per-user progress tracking), so
+  `CourseDetailPage.tsx` just computes `lessons.length > 0 && lessons.every(l => l.completed)`
+  client-side. Nothing to add server-side.
+- New `buildWhatsAppCertificateRequestUrl(courseName)` in `lib/whatsapp.ts`, mirroring the
+  existing enroll/contact URL builders — reuses the same `VITE_WHATSAPP_NUMBER` env var, no new
+  config.
+- UI: a "Certificate" section on the course landing page, below the lesson list. Locked state is
+  the certificate image under a semi-transparent dark overlay with an inline SVG lock icon and
+  "Complete all lessons to unlock" — no icon library added, just one small `<svg>` component,
+  consistent with this codebase's near-zero-dependency approach. Unlocked state removes the
+  overlay and shows a "Request Your Certificate" button (`bg-brand-600`, same primary-button
+  language as the rest of the site) linking to the WhatsApp URL.
+
+Verified end-to-end in-browser: uploaded a certificate image to the 1-lesson "Beginner" course
+through the admin form; confirmed the locked overlay + lock icon rendered on the course page
+before the lesson was watched; force-completed the lesson (seeked the video near its end so the
+player's natural `ENDED` event fired, exactly like a real viewer finishing it) and confirmed the
+lock disappeared and the "Request Your Certificate" button appeared, with its `href` decoding to
+the exact expected message: `Certificate request: I've completed "Beginner – Ai Character Video
+Generation" at AiGate Academy and would like to request my certificate.` Also confirmed the
+migration didn't touch the existing 2 courses / 4 lessons. Both apps typecheck/build clean.
+
+## Feature — 2026-08-10: Home page hero redesign
+
+Owner pasted a shadcn/Next.js component (dark 3D hero with an interactive Spline scene,
+`@splinetool/react-spline`, framer-motion, a `components/ui` shadcn setup) as a "template" for
+the hero section, alongside an explicit instruction that directly contradicted it: white
+background, green/yellow accents. This project has none of shadcn/Next.js/Spline/framer-motion
+— it's plain Vite + React + Tailwind. Rather than bolting on an unrelated framework and a heavy
+3D dependency to build something the owner's own color instruction ruled out, flagged the
+conflict and asked how to proceed; owner chose to keep the two-column layout idea (headline
+left, visual right) but rebuild it in the site's actual white/green/gold branding with no new
+dependencies.
+
+What this took: `HomePage.tsx`'s hero section only. Left column: eyebrow badge, headline,
+description, the same two CTAs as before (unchanged copy/links). Right column: a white card
+holding the crest logo, with two soft blurred gradient circles (`brand-200`/`accent-200`,
+`blur-3xl`) behind it for depth — a plain-CSS stand-in for the pasted template's mouse-tracking
+Spotlight effect — plus two floating stat chips ("100% Practical projects", "Certificate On
+completion") that reinforce real site content (the certificate feature above) rather than
+placeholder copy. Zero new npm packages.
+
+Verified in-browser at both desktop and mobile widths — mobile stacks the two columns cleanly;
+the floating chips (positioned absolutely) are hidden below `sm` to avoid overlapping on narrow
+screens. Frontend builds clean.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel

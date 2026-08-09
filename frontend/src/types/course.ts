@@ -6,6 +6,7 @@ export interface Course {
   excerpt: string;
   content: string;
   featured_image: string | null;
+  certificate_image: string | null;
   lesson_count: number;
   categories: { id: string; name: string; slug: string }[];
   created_at: string;
