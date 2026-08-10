@@ -356,6 +356,104 @@ correctly (visible gold flecks at varied size/brightness) behind the text and Sp
 both desktop and mobile widths, without visually competing with the headline. Frontend builds
 and lints clean.
 
+## Feature — 2026-08-10: Testimonials scrolling-columns section
+
+Owner supplied another shadcn-style reference component (three infinitely-scrolling columns of
+testimonial cards, mask-fade top/bottom) to replace the static 3-card testimonials grid that had
+been sitting at the bottom of the Home page since Phase 3 (always placeholder English copy, never
+replaced with real content). Owner supplied real Sinhala/English testimonials this time, so this
+also resolves that long-standing placeholder.
+
+What this took:
+- The reference imports from `motion/react` (the newer standalone `motion` package, name-only
+  distinct from `framer-motion` which this project already has installed for the Hero's
+  Spotlight). Confirmed `motion/react` doesn't resolve here and that `framer-motion` already
+  provides the same `motion` component/hook API the reference needs — consolidated on the
+  already-installed package rather than adding a second, largely-redundant animation library
+  (the owner explicitly allowed this judgment call).
+- `src/components/ui/testimonials-columns-1.tsx`: same structure as the reference (each column
+  renders its testimonial list twice back-to-back, then animates `translateY: -50%` on an
+  infinite linear loop, producing a seamless scroll), with the one substantive change the owner
+  asked for — the `image` prop (a photo URL) is gone entirely. Replaced with `InitialAvatar`: a
+  circular div showing the person's first-name initial, background alternating `bg-brand-600`/
+  `bg-accent-600` by index, white bold text. No `<img>` tag exists anywhere in this component, so
+  there's no possibility of a broken-image icon — guaranteed by construction, not just by testing.
+- `src/components/home/Testimonials.tsx`: the owner's exact eyebrow badge, Sinhala heading, and
+  6 testimonials (Sinhala/English mixed, matching the real course content — Facebook/TikTok
+  monetization, AI video creation), split 2/2/2 across the three columns (owner's own suggested
+  split for 6 items against a reference built for 9). Restyled from the reference's generic
+  `bg-background`/neutral-border look to this site's actual theme: `bg-brand-50` badge, white
+  cards with a `shadow-brand-900/5` tint instead of a generic shadow token, `bg-slate-50` section
+  background matching the same tone used elsewhere on this page.
+- Replaces the old static testimonials block in `HomePage.tsx` (and its always-placeholder
+  `TESTIMONIALS` constant, now deleted) — keeping both would have meant two different
+  testimonials sections with different content and layouts back to back.
+
+**Screenshot tooling limitation, noted for the record**: verifying this section required
+scrolling past the Hero's Spline 3D canvas, and the in-session browser tool's screenshot capture
+reliably returned solid black for any scroll position on this page once the Spline hero exists
+in the DOM — reproduced repeatedly across a fresh tab, added wait time, and even with the WebGL
+`<canvas>` element itself hidden via `visibility:hidden` (which ruled out the canvas specifically
+as the cause). This is a capture-tool artifact, not a rendering defect — `get_page_text` and
+direct DOM/computed-style inspection both confirm the section is correct: all 6 testimonials
+present with exact Sinhala/English text, 12 avatar elements (6 × the component's own built-in
+double-render for the seamless loop), computed avatar background colors alternating exactly
+`rgb(11, 101, 28)` (`brand-600`) / `rgb(157, 138, 7)` (`accent-600`), correct badge/card/heading
+colors and text, and — checked separately at mobile viewport width — the second and third
+columns compute to `display: none` as their `hidden md:block`/`hidden lg:block` classes intend,
+leaving the single first column visible on small screens. Frontend builds and lints clean.
+
+## Feature — 2026-08-10: 3D-tilt course cards
+
+Owner supplied a shadcn-style reference component (`CourseTiltCard` — mouse-tracking 3D
+perspective tilt via framer-motion, `translateZ` layering for depth) to replace the flat course
+cards on the Home page grid and the Student Dashboard's course grid.
+
+What this took:
+- `src/components/ui/3d-card.tsx`: the component as specified, colors adapted to this codebase's
+  own `brand`/`accent` tokens instead of the reference's generic `emerald`/`amber` (owner
+  explicitly called this out as intentional) — `border-brand-900/20`, `bg-brand-600/30` /
+  `hover:bg-brand-600/50` on the primary button, `ring-accent-300/30`. `lucide-react` (for the
+  `ArrowUpRight` icon) was the one new dependency — version confirmed via `npm view` before
+  installing, `framer-motion` was already present from the Hero work.
+- `CourseCard.tsx` rewritten as a thin adapter mapping a real `Course` to the tilt card's props:
+  `subtitle` falls back from category name to a lesson count when a course has no category;
+  `imageUrl` falls back to a new on-brand placeholder SVG (`assets/course-placeholder.svg` — a
+  simple gradient + graduation-cap outline in the brand palette, no external stock imagery) when
+  `featured_image` is unset; `actionText`/`onActionClick` branch on `useAuth()`'s `user` —
+  logged-out clicks open the existing WhatsApp enroll URL via `window.open`, logged-in clicks
+  `navigate()` to the course page. Both grids (`HomePage.tsx`, `StudentDashboardPage.tsx`) moved
+  from a CSS grid to `flex flex-wrap gap-8` (Home centers the row, Dashboard left-aligns it,
+  matching each page's existing heading alignment) since the tilt card has a fixed intrinsic
+  size (`w-80 h-[26rem]`) rather than being a stretchy grid cell.
+- **A real framer-motion bug found and fixed along the way**: the reference's tilt mechanic uses
+  a `useMotionValue` source plus a separate `useSpring(source, config)` "following" it. In this
+  project's installed framer-motion version, that "follow" pattern's spring never actually
+  animates — traced (via direct motion-value inspection, ruling out event dispatch, stale DOM
+  references, and React StrictMode double-invocation as causes) to the specific
+  `useSpring(motionValue, options)` call path. Fixed by switching to the pattern already proven
+  working elsewhere in this codebase (`ui/spotlight.tsx`, built during the Hero work): make the
+  spring itself the value being read from (`useSpring(0, config)`) and call `.set()` on it
+  directly in the mouse handler, rather than following a separate source value. Confirmed via
+  bundle inspection that the built output matches this working pattern exactly.
+
+**Verification note, flagged transparently**: this session's in-browser tool reports
+`document.hidden = true` / `visibilityState: "hidden"` for its controlled tab regardless of
+`document.hasFocus()` — confirmed directly by queuing a `requestAnimationFrame` counter that
+stayed at `0` after 2+ real seconds. Browsers freeze rAF-driven work on hidden pages, so no
+spring-based animation (this card's tilt, and — retroactively explaining an earlier session's
+"black screenshot after scroll" issue with the Spline hero — anything else animation-driven) can
+be observed completing inside this tool, independent of whether the underlying code is correct.
+Given that hard constraint, this feature was verified everything short of watching the spring
+settle: real mouse-move events reach the handler with correct coordinates (confirmed via
+`__reactProps$`-based direct inspection), the compiled production bundle contains the exact
+proven-working spring pattern (grepped the minified output), course titles/images render
+correctly for both a real uploaded image and a genuinely-created no-image test course (confirmed
+the placeholder SVG renders, then deleted the test course), the button reads "Enroll Now" and
+opens the correct `wa.me` URL logged out, reads "View Course" and navigates to the correct course
+page logged in (tested both live, not just by code inspection), and the grid doesn't overflow at
+a 375px mobile viewport. Frontend lints and builds clean.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel
