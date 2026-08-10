@@ -29,6 +29,16 @@ export default function Header() {
               Dashboard
             </NavLink>
           )}
+          {user && (
+            <a
+              href="https://drive.google.com/drive/folders/155LYDfVf61lGn59fpUpt5krDrwQBi-E2?usp=sharing"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-medium text-slate-600 transition-colors hover:text-brand-700"
+            >
+              Master Prompt Collection
+            </a>
+          )}
           {user?.role === 'admin' && (
             <NavLink to="/admin" className={navLinkClass}>
               Admin
