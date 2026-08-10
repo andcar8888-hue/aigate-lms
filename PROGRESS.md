@@ -335,6 +335,27 @@ hover-boolean state change, which is instant, was checked directly instead), and
 and mobile widths render without the clipping bug described above. Frontend builds and lints
 clean.
 
+**Follow-up same day — spotlight color + ambient particles**: the mouse-tracking spotlight was
+white/neutral (`from-emerald-50 via-emerald-100 to-emerald-200`, a holdover from the original
+reference's neutral-gray version); recolored to a low-opacity gold matching the logo's mustard
+accent (`from-accent-300/40 via-accent-200/20 to-transparent`, using this codebase's own accent
+palette rather than Tailwind's generic `amber-*`).
+
+Also added a subtle drifting-particle layer (`src/components/home/HeroParticles.tsx`) behind the
+hero content: ~24 small gold dots, randomized position/size/duration/delay/horizontal-drift,
+fading in/out as they float upward. Implemented as plain absolutely-positioned `<span>`s driven
+by a single shared CSS `@keyframes` (`particle-drift`, added to `tailwind.config.js`) rather than
+a canvas render loop or framer-motion per-particle — each particle's individual timing/drift
+comes from inline-style CSS custom properties (`--drift-x`, `--particle-opacity`) read by the one
+keyframe, so the animation cost is native CSS (GPU-composited transform/opacity), not JS running
+every frame. Generated once via `useMemo` so particles don't reshuffle on re-render.
+
+Verified in-browser: the spotlight's applied classes were confirmed to include the new gold
+gradient and toggle to `opacity-100` on a dispatched hover event; the particle layer renders
+correctly (visible gold flecks at varied size/brightness) behind the text and Spline scene at
+both desktop and mobile widths, without visually competing with the headline. Frontend builds
+and lints clean.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel

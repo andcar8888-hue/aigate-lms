@@ -37,6 +37,20 @@ export default {
           950: '#242005',
         },
       },
+      keyframes: {
+        'particle-drift': {
+          '0%': { transform: 'translate3d(0, 0, 0)', opacity: '0' },
+          '15%': { opacity: 'var(--particle-opacity, 0.5)' },
+          '85%': { opacity: 'var(--particle-opacity, 0.5)' },
+          '100%': {
+            transform: 'translate3d(var(--drift-x, 10px), -160px, 0)',
+            opacity: '0',
+          },
+        },
+      },
+      animation: {
+        'particle-drift': 'particle-drift 14s ease-in-out infinite',
+      },
     },
   },
   plugins: [],

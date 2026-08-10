@@ -1,11 +1,13 @@
 import { SplineScene } from '@/components/ui/splite';
 import { Card } from '@/components/ui/card';
 import { Spotlight } from '@/components/ui/spotlight';
+import HeroParticles from './HeroParticles';
 
 export default function Hero() {
   return (
     <Card className="relative min-h-screen w-full overflow-hidden rounded-none border-0 bg-brand-950 md:h-screen">
       <Spotlight className="-top-40 left-0 md:-top-20 md:left-60" />
+      <HeroParticles />
 
       <div className="flex h-full flex-col md:flex-row md:items-center">
         <div className="relative z-10 flex-1 px-6 py-16 sm:px-10 md:px-16 md:py-8">

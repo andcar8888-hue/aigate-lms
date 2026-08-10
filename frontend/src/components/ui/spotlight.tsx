@@ -59,7 +59,7 @@ export function Spotlight({ className, size = 200, springOptions = { bounce: 0 }
       ref={containerRef}
       className={cn(
         'pointer-events-none absolute rounded-full bg-[radial-gradient(circle_at_center,var(--tw-gradient-stops),transparent_80%)] blur-xl transition-opacity duration-200',
-        'from-emerald-50 via-emerald-100 to-emerald-200',
+        'from-accent-300/40 via-accent-200/20 to-transparent',
         isHovered ? 'opacity-100' : 'opacity-0',
         className,
       )}
