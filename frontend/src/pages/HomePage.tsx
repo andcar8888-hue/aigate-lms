@@ -47,7 +47,7 @@ export default function HomePage() {
           <div
             onMouseMove={handleHeroMouseMove}
             onMouseLeave={() => setSpotlight(null)}
-            className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-900 to-brand-800 shadow-2xl"
+            className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 shadow-2xl"
           >
             <div
               className="pointer-events-none absolute inset-0 transition-opacity duration-300"

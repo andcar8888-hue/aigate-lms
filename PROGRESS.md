@@ -261,6 +261,14 @@ home page: header/footer/admin dashboard/student dashboard all now fill the view
 detail and lesson player pages show a full-width page with a centered, readable content column
 instead of edge-to-edge sparse rows. Frontend builds and lints clean.
 
+**Follow-up same day**: owner asked for the header's own inset removed (it still had
+`lg:px-10 xl:px-16` on top of the base `px-4 sm:px-6`, padding not applied anywhere else) —
+dropped back to just `px-4 sm:px-6` so the logo/nav sit closer to the true edge. Also brightened
+the hero card, which read as too close to black — changed the gradient from
+`from-brand-900 to-brand-800` (the two darkest, near-black stops in the palette) to
+`from-brand-600 to-brand-800`, a noticeably more vibrant emerald while keeping enough depth for
+the white heading text to stay readable.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel
