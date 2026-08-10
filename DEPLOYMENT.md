@@ -171,9 +171,9 @@ a runtime env var on the server does nothing):
 
 | Variable | Value |
 |---|---|
-| `VITE_API_BASE_URL` | e.g. `https://api.aigateacademy.com/api` |
-| `VITE_RECAPTCHA_SITE_KEY` | Your reCAPTCHA v3 site key |
-| `VITE_WHATSAPP_NUMBER` | Same value as the backend's `WHATSAPP_NUMBER` |
+| `VITE_API_BASE_URL` | `https://palevioletred-chinchilla-612281.hostingersite.com/api` — the live backend, confirmed working (`/api/courses` returns real data). **Include the `/api`** — `apiClient.ts` appends nothing further, and its own fallback (`http://localhost:4000/api`, used only if this var is unset) has the same suffix, so the deployed value needs it too. |
+| `VITE_RECAPTCHA_SITE_KEY` | Your reCAPTCHA v3 **site** key (the public one, safe to ship in a frontend bundle — pairs with the backend's already-configured `RECAPTCHA_SECRET_KEY`, which stays private). Leaving this unset degrades to a dev placeholder token, same as the backend's dev bypass — fine for testing, not for real launch. |
+| `VITE_WHATSAPP_NUMBER` | `94711019770` — same value as the backend's `WHATSAPP_NUMBER`. |
 
 Nothing else to configure — the build already includes `.htaccess` (SPA routing fallback + static
 asset caching) and `robots.txt`/`sitemap.xml`.

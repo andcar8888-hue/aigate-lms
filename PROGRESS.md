@@ -699,6 +699,35 @@ requirement above). `DEPLOYMENT.md` section 1 has the full current values.
 Local dev (`npm run dev:backend`, `tsx watch` against source, never touches the bundled output)
 confirmed unaffected throughout — lint and both workspace builds clean.
 
+**Backend is live**: `https://palevioletred-chinchilla-612281.hostingersite.com`, confirmed
+working by the owner (`/api/courses` returns real data). First half of Phase 8's actual live
+deployment — frontend deployment is next.
+
+## Decision — 2026-08-11: frontend deploy values, now that the backend is live
+
+With a confirmed working backend URL in hand, gave the owner exact frontend deploy values rather
+than the placeholder ones `DEPLOYMENT.md` had before:
+
+- `VITE_API_BASE_URL=https://palevioletred-chinchilla-612281.hostingersite.com/api` — checked
+  `apiClient.ts` directly for the exact expected shape rather than guessing: it appends nothing
+  to this value and its own fallback already ends in `/api`, so the deployed value needs the
+  suffix too.
+- `VITE_RECAPTCHA_SITE_KEY` — the owner's real reCAPTCHA v3 **site** key (public, safe to ship in
+  the bundle, pairs with the backend's already-configured secret key). Left unset, it degrades to
+  a dev placeholder token — fine for smoke-testing the deploy, not for real launch.
+- `VITE_WHATSAPP_NUMBER=94711019770` — unchanged, matches the backend's existing value.
+- Confirmed **Root directory: `frontend`**, **Build command: `npm run build`** (not
+  `npm install && npm run build` as the owner assumed — same dropdown constraint as the backend,
+  already documented, just re-confirmed here since the two are easy to mix up), output
+  `frontend/dist`.
+
+**Flagged, not yet actioned — owner needs to set this once the frontend's final URL is known**:
+the backend's `CORS_ORIGIN` (`backend/src/config/env.ts` → `cors({ origin: env.corsOrigin,
+credentials: true })`, a single-origin string, not a list) is still whatever was set when the
+backend app was created — almost certainly not the frontend's real deployed domain yet. Until
+it's updated on Hostinger's backend env vars to match, the deployed frontend's requests will be
+blocked by the browser's CORS policy even though the backend itself is reachable and healthy.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel
