@@ -454,6 +454,29 @@ opens the correct `wa.me` URL logged out, reads "View Course" and navigates to t
 page logged in (tested both live, not just by code inspection), and the grid doesn't overflow at
 a 375px mobile viewport. Frontend lints and builds clean.
 
+**Follow-up same day — whole card clickable**: only the arrow icon and the bottom action button
+navigated anywhere; clicking the image, title, or empty card padding did nothing. Fixed by adding
+an `onCardClick` prop to `CourseTiltCard` (mirrors the existing `onActionClick` prop rather than
+having the presentational `ui/3d-card.tsx` component import `react-router` itself), wired to
+`navigate('/courses/:id')` from `CourseCard.tsx` — the same destination the arrow's `href` already
+pointed to. The outer `motion.div` got `onClick={onCardClick}`, `cursor-pointer`, `role="link"` +
+`tabIndex={0}` + an Enter/Space `onKeyDown` handler (this project's brief calls out keyboard nav
+as a requirement, so a newly-clickable card got the same treatment as any other interactive
+element), a `whileHover={{ scale: 1.02 }}` lift, and a brightening hover state on the image's dark
+gradient overlay (`group-hover:from-black/10 group-hover:to-black/50`) as the "whole card is
+clickable" affordance. The bottom button's and arrow icon's own `onClick` handlers got
+`e.stopPropagation()` so they fire their own action (WhatsApp / navigate) without also triggering
+the card's own click underneath them.
+
+Verified in-browser, all via dispatched click events against the live DOM (checking the actual
+observable side effect — `location.pathname` after a client-side route push, or the captured
+`window.open` call — rather than just that a handler ran): clicking the course image, the title
+text, and the card's own empty-padding element (`role="link"`) each pushed the correct
+`/courses/:id` route. Logged out, clicking the bottom button opened the correct `wa.me` URL with
+zero `history.pushState` calls (no double-navigation). Clicking the arrow icon caused zero
+`history.pushState` calls (the card's own click never fired underneath it). Frontend lints and
+builds clean.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel

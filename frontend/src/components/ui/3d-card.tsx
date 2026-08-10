@@ -10,11 +10,12 @@ export interface CourseTiltCardProps {
   actionText: string;
   href: string;
   onActionClick: () => void;
+  onCardClick: () => void;
   className?: string;
 }
 
 export const CourseTiltCard = React.forwardRef<HTMLDivElement, CourseTiltCardProps>(
-  ({ title, subtitle, imageUrl, actionText, href, onActionClick, className }, ref) => {
+  ({ title, subtitle, imageUrl, actionText, href, onActionClick, onCardClick, className }, ref) => {
     const springConfig = { damping: 15, stiffness: 150 };
     // useSpring(motionValue, config) — spring "follows" a separate source value —
     // doesn't animate reliably in the installed framer-motion version (confirmed via
@@ -40,14 +41,27 @@ export const CourseTiltCard = React.forwardRef<HTMLDivElement, CourseTiltCardPro
       mouseY.set(0);
     };
 
+    const handleCardKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onCardClick();
+      }
+    };
+
     return (
       <motion.div
         ref={ref}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
+        onClick={onCardClick}
+        onKeyDown={handleCardKeyDown}
+        role="link"
+        tabIndex={0}
+        aria-label={`View ${title}`}
+        whileHover={{ scale: 1.02 }}
         style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }}
         className={cn(
-          'relative h-[26rem] w-80 rounded-2xl border border-brand-900/20 bg-transparent shadow-2xl',
+          'group relative h-[26rem] w-80 cursor-pointer rounded-2xl border border-brand-900/20 bg-transparent shadow-2xl transition-colors hover:border-accent-400/40',
           className,
         )}
       >
@@ -60,7 +74,7 @@ export const CourseTiltCard = React.forwardRef<HTMLDivElement, CourseTiltCardPro
             alt={`${title}, ${subtitle}`}
             className="absolute inset-0 h-full w-full rounded-xl object-cover"
           />
-          <div className="absolute inset-0 h-full w-full rounded-xl bg-gradient-to-b from-black/20 via-transparent to-black/60" />
+          <div className="absolute inset-0 h-full w-full rounded-xl bg-gradient-to-b from-black/20 via-transparent to-black/60 transition-colors group-hover:from-black/10 group-hover:to-black/50" />
           <div className="relative flex flex-col justify-between rounded-xl p-4 text-white">
             <div className="flex items-start justify-between">
               <div>
@@ -76,6 +90,7 @@ export const CourseTiltCard = React.forwardRef<HTMLDivElement, CourseTiltCardPro
               </div>
               <motion.a
                 href={href}
+                onClick={(e) => e.stopPropagation()}
                 whileHover={{ scale: 1.1, rotate: '2.5deg' }}
                 whileTap={{ scale: 0.9 }}
                 aria-label={`View ${title}`}
@@ -86,7 +101,10 @@ export const CourseTiltCard = React.forwardRef<HTMLDivElement, CourseTiltCardPro
               </motion.a>
             </div>
             <motion.button
-              onClick={onActionClick}
+              onClick={(e) => {
+                e.stopPropagation();
+                onActionClick();
+              }}
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               style={{ transform: 'translateZ(40px)' }}

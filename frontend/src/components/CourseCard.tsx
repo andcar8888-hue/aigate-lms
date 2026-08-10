@@ -26,6 +26,10 @@ export default function CourseCard({ course }: { course: Course }) {
     }
   }
 
+  function handleCardClick() {
+    navigate(`/courses/${course.id}`);
+  }
+
   return (
     <div style={{ perspective: '1000px' }}>
       <CourseTiltCard
@@ -35,6 +39,7 @@ export default function CourseCard({ course }: { course: Course }) {
         actionText={actionText}
         href={`/courses/${course.id}`}
         onActionClick={handleActionClick}
+        onCardClick={handleCardClick}
       />
     </div>
   );
