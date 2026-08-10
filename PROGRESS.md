@@ -519,9 +519,130 @@ project). What this took on the code side:
   including the direct-vs-pooler connection string distinction for running migrations).
   `.env.example`'s `DATABASE_URL` comment updated to point at the same guidance.
 
-Next: owner is creating the Neon project and will hand over the connection string to actually
-point production `DATABASE_URL` at it and run `db:migrate`/`db:seed` against it for real — not
-yet done, since the project doesn't exist yet as of this entry.
+**Follow-up same day — migration completed, local dev now points at Neon, and a real deploy bug
+caught along the way**: owner created the Neon project, ran migrations against it, and pasted the
+connection string into local `.env`. Along the way, the **pooled** Neon connection string
+(`-pooler` hostname) threw `relation does not exist` errors immediately after the migration ran,
+while the **direct** connection string queried the newly-migrated schema correctly right away — a
+known class of PgBouncer/transaction-pooling quirk around schema-catalog visibility right after
+DDL. `DEPLOYMENT.md`'s Database section got a new subsection on this: recommends the **direct**
+connection string for this backend in production too, not just for one-off migration/seed runs —
+`backend/src/db/pool.ts` opens one small, long-lived `pg.Pool` (default max 10) for the life of
+the Node process, which looks nothing like the bursty short-lived-connection pattern Neon's pooled
+endpoint is designed for, and layering an app-level pool on top of a pooler-level pool is
+redundant for that shape of workload (this incident being a concrete example of the kind of
+inconsistency that redundancy can introduce).
+
+Restarted the backend dev server against the new (direct) Neon `DATABASE_URL` and verified
+end-to-end in-browser, not just via a direct query: logged in, the home page and student dashboard
+both show the real 4 courses (cross-checked against a direct `SELECT count(*) FROM courses` on
+Neon), opened the 12-lesson "Ai Character Video Generation Mater Course," and opened Lesson 1 —
+player loaded with the correct duration, watermark, and speed controls, and the network log
+confirmed the token-gated `/video-session` endpoint (which requires a live DB lookup) returned
+`200`. Local Postgres is no longer used for this project's dev environment; the manual backup the
+owner took beforehand (`aigate_lms_dev_backup.sql`, via their own `pg_dump`, not run by Claude
+Code) remains as a snapshot of the pre-migration local data.
+
+**A real deploy-time bug found while answering the owner's Hostinger setup questions**: the
+already-built `.github/workflows/deploy.yml` only ever ships `backend/dist`, `package.json`,
+`package-lock.json`, and `migrations/` to the server (not `backend/src`), and installs production
+deps with `npm ci --omit=dev` (excluding `tsx`, a devDependency) — but its post-deploy SSH step
+was calling `npm run db:migrate`, which is `tsx src/db/migrate.ts`. That would have failed on the
+very first real deploy: no `tsx` binary, no `src/` directory, both missing on the server by
+design. Added `db:migrate:prod` (`node dist/db/migrate.js`) and `db:seed:prod`
+(`node dist/db/seed.js`) to `backend/package.json` as compiled-JS equivalents — confirmed
+`dist/db/migrate.js`'s relative path math to `migrations/` still resolves correctly from its
+post-build location (verified by actually running `npm run db:migrate:prod` locally, not just by
+reasoning about the path), and updated `deploy.yml` to call `db:migrate:prod` instead. Left the
+original `tsx`-based `db:migrate`/`db:seed` untouched — they're what local dev and the Neon setup
+steps above actually use, and forcing a build before every local migration would have been a
+regression in dev ergonomics for no reason.
+
+## Decision — 2026-08-11: deploy method switched to hPanel's git-based "Deploy Web App"
+
+Owner clarified they're not using the GitHub Actions SSH/rsync pipeline built in Phase 8 at all —
+Hostinger hPanel has its own "Deploy Web App" feature that connects directly to this GitHub repo,
+clones the full monorepo on the server, and runs owner-configured build/start commands. That's a
+meaningfully different shape than the rsync pipeline (which shipped a pre-built `dist/` artifact,
+never the source tree), so the Phase 8 answers didn't carry over as-is — worked out fresh values
+by actually checking the repo rather than assuming the two deploy models are interchangeable:
+
+- **Root directory**: `backend` — confirmed safe to build standalone from this subfolder alone
+  (`backend/package.json` has plain semver deps, no workspace-protocol references; its
+  `tsconfig.json`/`eslint.config.js` don't `extend` anything outside the folder).
+- **Build command**: `npm install && npm run build` — `npm install`, not `npm ci`, because (found
+  by checking, not assuming) `backend/package-lock.json` doesn't exist; only one lockfile exists,
+  at the repo root, covering the whole workspace. `npm ci` would fail for lack of a lockfile in
+  this directory.
+- **Start command**: `npm start` → `node dist/server.js`.
+- **Frontend**: confirmed again (same conclusion as always, re-verified against `app.ts`, which
+  only serves `/uploads`) — deploys as a fully separate app/static site, not through the backend.
+
+**A real, previously-undetected bug surfaced by comparing the two deploy models**: the (now
+removed) rsync pipeline's artifact-upload step listed `backend/package-lock.json` as a file to
+ship to the server — a file that, per the check above, doesn't actually exist. `actions/
+upload-artifact`'s default `if-no-files-found: warn` behavior means this would have silently
+skipped that file rather than failing the CI run, and the server-side `npm ci --omit=dev` step
+would have then failed for lack of a lockfile on the very first real deploy. Moot now that the
+rsync pipeline is removed, but a good example of why "compare the two models" surfaced a real gap
+neither model's own review had caught on its own.
+
+**Flagged, not yet resolved — worth the owner's attention**: this git-clone deploy model raises a
+data-durability question the rsync model didn't have. The rsync pipeline explicitly excluded
+`uploads/` (student-uploaded lesson images/PDFs, stored on local disk, never in git) from its
+`--delete` sync specifically to protect it across redeploys. Whether hPanel's Deploy Web App does
+an in-place `git pull` (uploads/ survives, untouched) or a fresh clone into a new directory each
+time (uploads/ would be silently wiped on every redeploy) isn't something Claude Code can check —
+no access to hPanel. Documented as a `⚠️` warning in `DEPLOYMENT.md` section 1 with a concrete way
+to test it (deploy, SSH in, drop a test file under `uploads/`, redeploy, check if it survived)
+rather than left as a silent assumption either way.
+
+**Removed** the SSH/rsync `deploy` job from `.github/workflows/deploy.yml` (renamed to `ci.yml`,
+keeping only the `build-and-test` job — lint/audit/build on every push and PR, still useful as a
+plain correctness check) rather than leaving it dormant, since the owner isn't using it and an
+unused deploy job sitting in the repo would only invite future confusion (e.g. someone adding the
+old `HOSTINGER_SSH_HOST` secret and accidentally triggering two different deploy mechanisms at
+once). `DEPLOYMENT.md` rewritten around the hPanel git-clone model as the actual deployment
+method — the old GitHub-secrets/GitHub-variables setup section is gone entirely, since none of it
+applies anymore; the Neon/pooled-vs-direct/SSL content from the Decision entry above carried over
+unchanged, since that part is deploy-method-agnostic.
+
+**Follow-up same day — fixed the real "tsc: command not found" build failure, and corrected a
+first attempt that didn't actually work**: Hostinger's Build command field for this deploy method
+turned out to be a dropdown (`None` / `npm run build` only, no custom string), and its implicit
+install step runs with `NODE_ENV=production` — npm's own default there omits devDependencies
+(`typescript` included), so `tsc -p tsconfig.json` failed outright on the real host.
+
+Owner's proposed fix was a `backend/.npmrc` with `include=dev`. Implemented it, then verified it
+before declaring it done (per this session's practice of not trusting an approach just because it
+sounds right) — and it doesn't work: npm workspaces silently ignores a workspace member's own
+`.npmrc` (`npm warn config ignoring workspace config at .../backend/.npmrc`), confirmed by
+actually running `NODE_ENV=production npm install` from `backend/` with that file in place and
+watching `tsc` still fail to install. Root-caused with an isolated fixture (a throwaway
+root+member workspace pair in the scratchpad dir, not the real repo) to confirm the general rule
+before touching the real repo again: a **root-level** `.npmrc` is honored for the whole workspace
+tree, including a member install run with that member's folder as cwd (exactly Hostinger's
+`Root directory: backend` setup) — a per-member one is not, ever, in npm workspaces.
+
+Moved the fix to a root `.npmrc` (`include=dev`), deleted the non-functional `backend/.npmrc`.
+Verified for real against the actual repo, not just the fixture: `NODE_ENV=production npm install`
+from `backend/` now installs `typescript`/`tsx` with no "ignoring workspace config" warning,
+`NODE_ENV=production npm run build` succeeds, and `NODE_ENV=production npm start` boots and
+answers `/api/health` — i.e., actually reproduced Hostinger's exact failure condition locally and
+confirmed the fix resolves it, rather than reasoning about it abstractly. Also confirmed normal
+local dev is unaffected: a plain `npm install` from the repo root (no `NODE_ENV` override, how
+local dev always runs) installs the identical package set as before — this doesn't change dev
+behavior at all, since dev never sets `NODE_ENV=production` in the first place. Lint and both
+builds clean afterward.
+
+One incident during this: an intermediate test step moved `backend/node_modules` aside into
+`/tmp` (should have used the session scratchpad directory instead, per this environment's own
+convention) to test a clean production-mode install — the move silently didn't persist, briefly
+leaving `backend/` with no `node_modules` at all. Recovered immediately with a plain `npm install`
+from the repo root (the normal npm-workspaces install command, and now confirmed harmless/
+idempotent regardless of the new root `.npmrc`) — no lost work, but worth naming so it's not a
+mystery if it comes up again: temp files for destructive experiments belong in the scratchpad, not
+`/tmp`, specifically because `/tmp` isn't guaranteed to persist in this environment.
 
 ## Open questions — status
 
@@ -653,6 +774,12 @@ yet done, since the project doesn't exist yet as of this entry.
       Lighthouse itself wasn't run (no deployed URL yet to audit against) — worth doing
       once Phase 8 ships something live.
 - [x] **Phase 8 — CI/CD pipeline (built) + first deploy (owner action needed).**
+      **Superseded 2026-08-11** — see the "Decision" entry above: the owner is deploying via
+      Hostinger hPanel's own git-based "Deploy Web App" feature instead of the GitHub Actions
+      SSH/rsync pipeline this entry describes. That pipeline's deploy job was removed
+      (`.github/workflows/deploy.yml` → `ci.yml`, build/lint/audit checks only now); the
+      description below is left as a record of what was originally built, not current status —
+      `DEPLOYMENT.md` has the real setup steps.
       `.github/workflows/deploy.yml`: on every push/PR — install, lint, `npm audit
       --audit-level=high`, build both apps — verified this whole sequence locally
       end-to-end (`npm ci`, lint, audit, both builds, including a production-style
@@ -682,10 +809,11 @@ yet done, since the project doesn't exist yet as of this entry.
 Everything Claude Code can do without credentials or decisions only the owner can make is
 done. What's left, in rough priority order:
 
-1. **Hostinger + GitHub Actions setup** for Phase 8's CI/CD to actually deploy — see
-   `DEPLOYMENT.md` for the full one-time checklist (hPanel Node.js App, SSH keys, the Neon
-   Postgres project — in progress, see the Decision entry above — GitHub secrets/variables).
-   The workflow itself is done and tested locally; only the live credentials are missing.
+1. **Hostinger hPanel "Deploy Web App" setup** (backend + frontend, two separate apps) — see
+   `DEPLOYMENT.md` for the exact root directory/build/start commands and env vars for each, plus
+   the Neon Postgres project (migrated and verified working, see the Decision entries above) and
+   the still-open `uploads/` persistence question flagged there. No GitHub secrets/variables step
+   needed — this deploy method is configured entirely in hPanel, not through GitHub Actions.
 2. **Confirm the Master Prompt Collection's real content shape** (open question #3) — currently
    a generic title/content/category placeholder model.
 3. **Rotate the WordPress admin password** (flagged in `README-START-HERE.md` step 6) if not

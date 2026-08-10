@@ -57,7 +57,8 @@ npm run format
 
 ## Deployment
 
-Hostinger shared plan with Node.js hosting (hPanel "Setup Node.js App"). CI/CD via
-GitHub Actions (`.github/workflows/deploy.yml`) on push to `main` — see
-[`DEPLOYMENT.md`](./DEPLOYMENT.md) for the one-time Hostinger + GitHub secrets setup
-required before it can deploy.
+Hostinger shared plan with Node.js hosting, deployed via hPanel's own git-based "Deploy Web
+App" feature (backend and frontend as two separate apps). `.github/workflows/ci.yml` runs
+lint/audit/build checks on every push and PR but doesn't deploy anything — see
+[`DEPLOYMENT.md`](./DEPLOYMENT.md) for the exact hPanel setup (root directory, build/start
+commands, env vars) for each app.

@@ -1,57 +1,128 @@
 # Deploying to Hostinger
 
-This describes the one-time setup needed before `.github/workflows/deploy.yml` can deploy
-automatically on push to `main`. **Claude Code has not performed a live deployment** — there
-are no Hostinger credentials available to it, and creating/using them is something only you
-should do. Everything below is the setup you (the owner) need to do once; after that, pushing
-to `main` deploys automatically.
+Deployment is through Hostinger hPanel's **"Deploy Web App"** feature — it connects directly to
+this GitHub repo, clones the full monorepo onto the server, and runs whatever build/start
+commands you configure below, on every deploy you trigger. **Claude Code has not performed a live
+deployment** — there are no Hostinger credentials available to it, and creating/using them is
+something only you should do. Everything below is the setup you (the owner) do directly in
+hPanel; there's no GitHub secrets/variables step and no separate CI deploy job involved.
 
-The workflow's `build-and-test` job (lint, dependency audit, both builds) runs on every push
-and pull request regardless of whether deploy is configured, so it's safe to keep pushing
-before you've done any of this — the `deploy` job just skips itself until the secrets below
-exist.
+`.github/workflows/ci.yml` (renamed from `deploy.yml`) still runs on every push/PR — lint,
+dependency audit, and a build of both apps — as a plain correctness check. It no longer deploys
+anything. An earlier version of this project used a GitHub Actions SSH/rsync pipeline to deploy
+automatically on push; that was removed once hPanel's own git-based deploy feature was chosen
+instead, so the two mechanisms wouldn't coexist and drift out of sync.
 
-## 1. Hostinger hPanel setup
+## 1. Backend — hPanel "Deploy Web App"
 
-You confirmed (per `PROGRESS.md` open question #1) a shared hosting plan with the Node.js
-hosting feature.
+1. Connect the app to this GitHub repo, branch `main`.
+2. **Root directory**: `backend`
+   `backend/package.json` is self-contained for this — plain semver dependency ranges (no
+   workspace-protocol references), its own `tsconfig.json` and `eslint.config.js` with nothing
+   that reaches outside the folder. Pointing the clone-and-build at `backend/` works standalone,
+   without the rest of the monorepo needing to be involved in the build.
+3. **Build command**: `npm run build` (Hostinger's field here is a dropdown — `None` or
+   `npm run build`, no custom string — so there's no way to chain a separate install step through
+   this field; Hostinger runs its own `npm install` implicitly before the selected build command,
+   using whichever directory `Root directory` points at as cwd). This runs `backend/package.json`'s
+   own `"build": "tsc -p tsconfig.json"`, producing `backend/dist/`.
 
-### Backend (Node.js App)
+   **That implicit install step omits devDependencies** (`typescript` among them) by default,
+   because it runs with `NODE_ENV=production` set — npm's own default behavior, nothing this repo
+   configured — which broke the build with `tsc: command not found`. Fixed by the root-level
+   `.npmrc` (`include=dev`) described below, not by anything in this Build command field.
+4. **Start command**: `npm start`
+   Runs `backend/package.json`'s `"start": "node dist/server.js"`. `node dist/server.js` works
+   identically if the field wants a direct command instead of an npm script name.
+5. Node.js version: **20** (matches `engines.node` in `backend/package.json`).
+6. Application URL: whichever (sub)domain you want the API on, e.g. `api.aigateacademy.com`.
+7. Environment variables — set these directly in hPanel's env var UI for this app (not a
+   committed `.env` file): every variable from `.env.example` at the repo root —
+   `NODE_ENV=production`, `PORT` (hPanel usually sets this for you), `CORS_ORIGIN` (your
+   frontend's URL), `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_VIDEO_SECRET` (three
+   different random strings — `openssl rand -base64 48` each), `DATABASE_URL` (the Neon direct
+   connection string — see the Database section below), `RECAPTCHA_SECRET_KEY`,
+   `WHATSAPP_NUMBER`.
 
-1. hPanel → **Advanced → Setup Node.js App** → Create Application.
-2. Node.js version: **20** (matches `engines.node` in `backend/package.json`).
-3. Application root: pick a path outside `public_html`, e.g. `aigate-backend` (this becomes
-   `BACKEND_APP_PATH` below — hPanel shows the full path, something like
-   `/home/<user>/aigate-backend`).
-4. Application startup file: `dist/server.js`.
-5. Application URL: whichever (sub)domain you want the API on, e.g. `api.aigateacademy.com`.
-6. In the same Node.js App screen, add **environment variables** — this is the recommended
-   place for secrets in production (not a `.env` file). Add every variable from
-   `.env.example` at the repo root: `NODE_ENV=production`, `PORT` (hPanel usually sets this
-   for you), `CORS_ORIGIN` (your frontend's URL), `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`,
-   `JWT_VIDEO_SECRET` (three different random strings — `openssl rand -base64 48` each),
-   `DATABASE_URL` (see step 2 below), `RECAPTCHA_SECRET_KEY`, `WHATSAPP_NUMBER`.
-7. Enable **SSH access** for the account if not already on (Premium/Business plans include
-   this — check hPanel → Advanced → SSH Access). Generate a dedicated deploy keypair
-   (`ssh-keygen -t ed25519 -C "github-actions-deploy"`) and add the **public** key via
-   hPanel's SSH key manager. Keep the private key for GitHub secrets (step 3).
+**Why the root `.npmrc` (`include=dev`) fixes the build, and why it has to be at the repo root**:
+Hostinger's install step runs with `NODE_ENV=production`, so devDependencies get skipped by
+default — `typescript`/`tsx` included, breaking both `tsc` (backend build) and, for the same
+reason, the frontend's Vite build. The fix (`include=dev` in an `.npmrc`) forces devDependencies
+to install regardless. The first attempt at this put the file at `backend/.npmrc` — **that
+doesn't work**, confirmed by actually testing it: npm workspaces silently ignores a workspace
+member's own `.npmrc` (`npm warn config ignoring workspace config at .../backend/.npmrc`), even
+when npm is invoked with that member's folder as cwd (exactly what happens here, since `Root
+directory` is `backend` and the full monorepo — including the root `package.json`'s `workspaces`
+field — is present on disk from the git clone). Only a **root-level** `.npmrc` is honored for the
+whole workspace tree, member installs included; `tsc`/other devDependency binaries end up hoisted
+into the root `node_modules/.bin`, and npm's script runner (`npm run build` from within
+`backend/`) already looks there — confirmed by running `NODE_ENV=production npm install && npm
+run build` for real from `backend/` after moving the `.npmrc` to the repo root, and separately
+confirming local dev (`npm install` from the repo root, no `NODE_ENV` override) installs the
+exact same set of packages as before — this doesn't change dev at all, since dev never sets
+`NODE_ENV=production` in the first place.
 
-### Uploaded files (lesson images & PDFs)
+**Running migrations**: because this build command only builds and starts the app, it doesn't run
+`db:migrate` anywhere in the deploy itself. After the first deploy (and after any deploy that
+adds a new migration file), SSH into the app directory and run:
+```
+npm run db:migrate:prod
+```
+(`db:migrate:prod` = `node dist/db/migrate.js`, the compiled equivalent of the `tsx`-based
+`db:migrate` used in local dev — either actually works in this deployment model specifically,
+since a plain `npm install` here pulls in devDependencies too — `tsx` included, since `typescript`
+itself is a devDependency needed just to run the build — and the full repo (`src/` included) is
+on disk from the git clone. `db:migrate:prod` is used here anyway for consistency with local
+testing against Neon and because it doesn't depend on `tsx`'s runtime transpilation step.) If
+hPanel's Deploy Web App offers a **post-deploy command hook**, put this there instead of running
+it by hand after every deploy — check for that field; it wasn't confirmed to exist or not as of
+this writing.
 
-Lesson featured images and PDF attachments are saved to disk under
-`BACKEND_APP_PATH/uploads/` (`images/` and `pdfs/` subfolders) — see
-`backend/src/middleware/upload.ts`. This directory is **not** part of the git repo or the
-build artifact, and the deploy workflow's rsync step excludes it (`--exclude=uploads`) so
-redeploys never wipe it. Two things follow from that:
+**⚠️ Uploaded files (lesson images & PDFs) — verify this before relying on it**: these are saved
+to disk under `<app root>/uploads/` (`images/`/`pdfs/` subfolders, see
+`backend/src/middleware/upload.ts`) and are **not** part of the git repo. This is a git-clone-based
+deploy, not an rsync of a build artifact — if hPanel's Deploy Web App does a **fresh clone into a
+new directory on every deploy** (common for this style of PaaS tool, sometimes with an
+old/new-directory swap), any files that only ever existed on disk — `uploads/`, most importantly —
+would **not carry over** to the new deploy, silently wiping every student-uploaded lesson image
+and PDF on your next push to `main`. If instead it does an in-place `git pull` in the same working
+directory each time, untracked files like `uploads/` are left alone and this isn't a problem.
+**Confirm which behavior hPanel actually has** (Hostinger's own docs/support, or a harmless test:
+deploy once, SSH in and create a test file under `uploads/`, deploy again, check if it survived)
+before treating local disk as durable storage for real student uploads. If it turns out fresh
+clones wipe it, the fix is migrating to S3-compatible object storage for `uploads/` rather than
+local disk — worth doing sooner rather than later in that case, not a someday concern.
 
-1. The first time you set up the Node.js App, nothing needs to be created manually — the
-   backend creates `uploads/images` and `uploads/pdfs` itself on startup if they don't exist.
-2. This storage is **local to the one server** the app runs on. If you ever move to multiple
-   app instances/servers behind a load balancer, or redeploy to a fresh server, these files do
-   not follow automatically — back up `BACKEND_APP_PATH/uploads/` yourself, or migrate to
-   object storage (S3-compatible) at that point.
+## 2. Frontend — deploy separately
 
-### Database — **decided: external managed Postgres, not MySQL**
+The backend does not serve the frontend's static files — the only static-file serving in
+`backend/src/app.ts` is `/uploads` (lesson images/PDFs), nothing else. Deploy them as two
+independent things on Hostinger:
+
+- **Option A**: a second hPanel "Deploy Web App" entry pointed at this same repo, **Root
+  directory**: `frontend`, **Build command**: `npm run build`, output directory `frontend/dist`
+  served as a static site — if hPanel's UI supports a static-output mode for a non-Node app. The
+  root `.npmrc` (see the backend section above) covers this build's devDependencies too — Vite
+  and the TypeScript toolchain frontend needs to build are devDependencies as well, same
+  `NODE_ENV=production`-omits-them issue would otherwise apply here.
+- **Option B**: Hostinger's plain static hosting (`public_html`, or a subdomain's document root)
+  — build `frontend/dist` yourself (or via `ci.yml`'s existing build-and-test job as a manual
+  artifact download) and upload its contents there.
+
+Either way, the frontend needs these **build-time** environment variables set wherever it's
+actually built (Vite bakes them into the bundle at build time, not runtime — setting them only as
+a runtime env var on the server does nothing):
+
+| Variable | Value |
+|---|---|
+| `VITE_API_BASE_URL` | e.g. `https://api.aigateacademy.com/api` |
+| `VITE_RECAPTCHA_SITE_KEY` | Your reCAPTCHA v3 site key |
+| `VITE_WHATSAPP_NUMBER` | Same value as the backend's `WHATSAPP_NUMBER` |
+
+Nothing else to configure — the build already includes `.htaccess` (SPA routing fallback + static
+asset caching) and `robots.txt`/`sitemap.xml`.
+
+## 3. Database — **decided: external managed Postgres, not MySQL**
 
 Hostinger's shared Node.js hosting plans only expose MySQL/MariaDB via hPanel → Databases, not
 managed PostgreSQL (confirmed against this account's hPanel; Postgres is only offered on
@@ -73,7 +144,7 @@ it was never going to run the database itself either way once this decision was 
 2. Neon's dashboard gives you a connection string that already looks like:
    `postgresql://<user>:<password>@<host>.neon.tech/<dbname>?sslmode=require` — use the **direct**
    one (no `-pooler` in the hostname — see the pooled vs. direct note below for why) as
-   `DATABASE_URL` (hPanel Node.js App env vars for production, `.env` for local testing against
+   `DATABASE_URL` (hPanel's backend app env vars for production, `.env` for local testing against
    it). The `?sslmode=require` is already included by Neon; don't strip it.
 3. Run migrations against it once: `DATABASE_URL='<neon-connection-string>' npm run db:migrate --workspace backend`.
 4. If you want an initial admin seeded on the remote DB too:
@@ -111,64 +182,27 @@ connection limit.
 
 **SSL is enforced in code, not just relied on from the URL string**: `backend/src/db/pool.ts`
 checks the hostname in `DATABASE_URL` — `localhost`/`127.0.0.1` connects without SSL (matches
-the local dev Postgres setup below, which has no TLS listener and would reject a forced SSL
-handshake), anything else forces `ssl: { rejectUnauthorized: true }` (full certificate
-validation against Node's trusted CA store — both Neon and Supabase use publicly-trusted certs,
-so this doesn't need a custom CA bundle). This means the app enforces a verified TLS connection
-to any remote host even if a pasted connection string is ever missing `sslmode=require`, rather
-than silently connecting in plaintext.
-
-### Frontend (static site)
-
-1. Decide where the built frontend lives — the main domain's `public_html`, or a subdomain
-   (e.g. `app.aigateacademy.com`) with its own document root. Note the **full server path**
-   to that document root (this becomes `FRONTEND_DOC_ROOT` below).
-2. Nothing else to configure here — the build already includes `.htaccess` (SPA routing
-   fallback + static asset caching) and `robots.txt`/`sitemap.xml`.
-
-## 2. GitHub repository secrets
-
-Repo → **Settings → Secrets and variables → Actions → Secrets** → New repository secret:
-
-| Secret | Value |
-|---|---|
-| `HOSTINGER_SSH_HOST` | Your Hostinger server hostname (hPanel → SSH Access) |
-| `HOSTINGER_SSH_PORT` | Usually `65002` on Hostinger shared hosting — confirm in hPanel |
-| `HOSTINGER_SSH_USER` | Your Hostinger SSH username |
-| `HOSTINGER_SSH_KEY` | The **private** key from step 1.7 above (paste the whole file) |
-
-## 3. GitHub repository variables
-
-Same screen, **Variables** tab instead of **Secrets** (these aren't sensitive, just config):
-
-| Variable | Value |
-|---|---|
-| `BACKEND_APP_PATH` | Full path from hPanel step 1.3, e.g. `/home/u123456/aigate-backend` |
-| `FRONTEND_DOC_ROOT` | Full path from the frontend step above |
-| `BACKEND_HEALTH_URL` | e.g. `https://api.aigateacademy.com/api/health` — enables the post-deploy smoke test; leave unset to skip it |
-| `VITE_API_BASE_URL` | e.g. `https://api.aigateacademy.com/api` — baked into the frontend build |
-| `VITE_RECAPTCHA_SITE_KEY` | Your reCAPTCHA v3 site key |
-| `VITE_WHATSAPP_NUMBER` | Same value as the backend's `WHATSAPP_NUMBER` |
+the local dev Postgres setup, which has no TLS listener and would reject a forced SSL handshake),
+anything else forces `ssl: { rejectUnauthorized: true }` (full certificate validation against
+Node's trusted CA store — both Neon and Supabase use publicly-trusted certs, so this doesn't need
+a custom CA bundle). This means the app enforces a verified TLS connection to any remote host even
+if a pasted connection string is ever missing `sslmode=require`, rather than silently connecting
+in plaintext.
 
 ## 4. First deploy
 
-Once steps 1–3 are done, either push to `main` or run the workflow manually (Actions tab →
-"Build, test, and deploy" → Run workflow). It will:
-
-1. Install, lint, audit dependencies, and build both apps (this part already runs on every
-   push regardless).
-2. rsync the frontend build to `FRONTEND_DOC_ROOT` and the backend build to
-   `BACKEND_APP_PATH`.
-3. SSH in, run `npm ci --omit=dev`, run `npm run db:migrate`, and touch `tmp/restart.txt`
-   (the standard cPanel/Passenger convention for picking up a new Node app version).
-4. If `BACKEND_HEALTH_URL` is set, curl it and fail the deploy if it doesn't return 200.
-
-If something goes wrong, the Actions tab shows exactly which step failed and why — this is
-ordinary CI output, not something that needs Claude Code's help to read.
+Once the backend app (section 1) and frontend (section 2) are both configured in hPanel, and
+`DATABASE_URL` points at a migrated Neon database (section 3): trigger the deploy from hPanel for
+each app. After the backend's first deploy, SSH in and run `npm run db:migrate:prod` if you
+haven't already run migrations against this exact database. Hit `BACKEND_URL/api/health` to
+confirm the backend is up.
 
 ## What Claude Code did vs. what's left to you
 
-Done: the workflow file, the `.htaccess`, this guide, and everything else in the codebase.
-Not done, and not something Claude Code can do without your credentials: creating the
-Hostinger Node.js App, generating/uploading the SSH key, provisioning a database, and adding
-the GitHub secrets/variables above. Once those exist, deploys are fully automatic from then on.
+Done: the `.htaccess`, `ci.yml`'s build/lint/audit checks, this guide, and everything else in the
+codebase, including the `db:migrate:prod`/`db:seed:prod` scripts this deploy method relies on.
+Not done, and not something Claude Code can do without your credentials: creating the two hPanel
+Deploy Web App entries, setting their environment variables, provisioning the Neon database, and
+confirming hPanel's redeploy behavior around `uploads/` persistence (see the warning in section 1).
+Once those exist, deploying is a matter of triggering a redeploy in hPanel — there's no GitHub
+Actions step involved in actually shipping code to the server anymore.
