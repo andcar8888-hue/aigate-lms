@@ -25,24 +25,84 @@ instead, so the two mechanisms wouldn't coexist and drift out of sync.
    `npm run build`, no custom string — so there's no way to chain a separate install step through
    this field; Hostinger runs its own `npm install` implicitly before the selected build command,
    using whichever directory `Root directory` points at as cwd). This runs `backend/package.json`'s
-   own `"build": "tsc -p tsconfig.json"`, producing `backend/dist/`.
+   own `"build"` script, which type-checks with `tsc --noEmit` and then bundles with esbuild (see
+   below) into `backend/dist/`.
 
-   **That implicit install step omits devDependencies** (`typescript` among them) by default,
-   because it runs with `NODE_ENV=production` set — npm's own default behavior, nothing this repo
-   configured — which broke the build with `tsc: command not found`. Fixed by the root-level
-   `.npmrc` (`include=dev`) described below, not by anything in this Build command field.
+   **That implicit install step omits devDependencies** (`typescript`/`esbuild` among them) by
+   default, because it runs with `NODE_ENV=production` set — npm's own default behavior, nothing
+   this repo configured — which broke the build with `tsc: command not found`. Fixed by the
+   root-level `.npmrc` (`include=dev`) described below, not by anything in this Build command
+   field.
 4. **Start command**: `npm start`
-   Runs `backend/package.json`'s `"start": "node dist/server.js"`. `node dist/server.js` works
-   identically if the field wants a direct command instead of an npm script name.
-5. Node.js version: **20** (matches `engines.node` in `backend/package.json`).
-6. Application URL: whichever (sub)domain you want the API on, e.g. `api.aigateacademy.com`.
-7. Environment variables — set these directly in hPanel's env var UI for this app (not a
+   Runs `backend/package.json`'s `"start": "node dist/server.cjs"`.
+5. **Entry file** (if hPanel has this as a separate field from Start command): `dist/server.cjs`
+   — **`.cjs`, not `.js`**. This changed from an earlier `dist/server.js` once bundling was added
+   (see below for why) — if this field still says `dist/server.js` anywhere, update it, or the
+   app won't start.
+6. Node.js version: **20** (matches `engines.node` in `backend/package.json`).
+7. Application URL: whichever (sub)domain you want the API on, e.g. `api.aigateacademy.com`.
+8. Environment variables — set these directly in hPanel's env var UI for this app (not a
    committed `.env` file): every variable from `.env.example` at the repo root —
    `NODE_ENV=production`, `PORT` (hPanel usually sets this for you), `CORS_ORIGIN` (your
    frontend's URL), `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_VIDEO_SECRET` (three
    different random strings — `openssl rand -base64 48` each), `DATABASE_URL` (the Neon direct
    connection string — see the Database section below), `RECAPTCHA_SECRET_KEY`,
    `WHATSAPP_NUMBER`.
+
+**Why the build produces a self-contained bundle (`ERR_MODULE_NOT_FOUND: express`) instead of
+plain compiled JS**: a plain `tsc` compile produces JS that still `import`s `express`/`pg`/etc.
+from `node_modules` at runtime. Hostinger's actual runtime for this app only receives the
+configured **Output directory** (`dist/`) — it does not carry `node_modules/` along with it — so
+the very first request that touched an imported package crashed the process immediately
+(`Cannot find package 'express'`), and it kept crashing in a restart loop. The fix: bundle with
+esbuild (`backend/package.json`'s `"bundle"` script, run as the second half of `"build"`) so
+`dist/server.cjs` has every dependency inlined and needs nothing from `node_modules` at runtime.
+Checked first whether that's even safe: none of backend's 12 real dependencies
+(`axios`/`bcryptjs`/`cookie-parser`/`cors`/`dotenv`/`express`/`express-rate-limit`/`helmet`/
+`jsonwebtoken`/`multer`/`pg`/`zod`) have native/binary bindings — confirmed by finding every
+`.node` binary file under `node_modules` and checking none belong to any of them (`bcryptjs` was
+specifically chosen over `bcrypt` earlier in this project for exactly this reason; `pg`'s
+optional native addon, `pg-native`, is a separate package this code never installs or requires).
+So everything could be bundled in, nothing needed to stay external.
+
+**Two real bundling failures found by actually running the output, not just by building it
+successfully** — `tsc`/esbuild exiting 0 does not mean the bundle works:
+1. First attempt used `--format=esm` (matching the source's ES module syntax). Running the
+   result crashed immediately: `Error: Dynamic require of "tty" is not supported` — a
+   transitive dependency (`debug`, pulled in via Express/body-parser) does a dynamic
+   `require()` that esbuild's CJS→ESM interop shim can't support. This is a known class of
+   esbuild + Express issue, not specific to this codebase. Fixed by bundling to **CommonJS**
+   instead (`--format=cjs`) and naming the output `.cjs` (Node always treats `.cjs` as
+   CommonJS regardless of `backend/package.json`'s `"type": "module"`, so the source can stay
+   ES modules — this only changes the compiled *output* format, not how the code is written or
+   how local dev/`tsx` runs it) — native `require()` handles dynamic requires fine, no interop
+   shim needed.
+2. Switching to CJS format broke something else: esbuild warned `"import.meta" is not available
+   with the "cjs" output format and will be empty` for three files that compute their own
+   directory path via `fileURLToPath(import.meta.url)` — `config/env.ts` (`.env` location),
+   `db/migrate.ts` (migrations directory), and **`middleware/upload.ts`** (the lesson
+   image/PDF upload storage path — a real runtime bug, not just a dev convenience, since these
+   directory constants are computed at module-load time and would have thrown immediately).
+   Fixed with an esbuild `--define`/`--banner` pair that replaces every `import.meta.url`
+   reference with a CJS-native equivalent computed from that same file's own `__filename`
+   (`require('url').pathToFileURL(__filename).href`) — each of the three bundled output files
+   (`server.cjs`, `db/migrate.cjs`, `db/seed.cjs`) gets its own correct value this way, matching
+   its own real location.
+
+**Verified for real, not just by re-running the build** — copied `dist/`'s contents into a
+completely isolated directory with no `node_modules` anywhere in its parent chain (the same shape
+Hostinger's actual runtime has) and ran `node server.cjs` with real production-style env vars: it
+started, and actually served working requests against the real Neon database — `/api/health`,
+`/api/courses` (real data back), a login attempt (failed only on a deliberately-omitted
+`RECAPTCHA_SECRET_KEY` in the test env, not a bundling issue), and a JWT-protected route with a
+garbage token (correct 401, proving `jsonwebtoken`'s bundled verify path works). Separately
+verified `db/migrate.cjs` and `db/seed.cjs` the same way, in the layout that actually applies to
+them (SSH access lands you in the full git clone, `backend/` as cwd, `migrations/` sitting next
+to `dist/` — a different shape than the app-runner's dist-only isolation, and both matter):
+`migrate.cjs` read and correctly skip-applied all 14 real migrations against Neon, `seed.cjs` ran
+its skip-if-already-seeded path cleanly. `esbuild` itself is now a proper `backend` devDependency
+(it was only ever present transitively before — via Vite — which is too fragile to depend on for
+a build step this critical).
 
 **Why the root `.npmrc` (`include=dev`) fixes the build, and why it has to be at the repo root**:
 Hostinger's install step runs with `NODE_ENV=production`, so devDependencies get skipped by
@@ -68,15 +128,11 @@ adds a new migration file), SSH into the app directory and run:
 ```
 npm run db:migrate:prod
 ```
-(`db:migrate:prod` = `node dist/db/migrate.js`, the compiled equivalent of the `tsx`-based
-`db:migrate` used in local dev — either actually works in this deployment model specifically,
-since a plain `npm install` here pulls in devDependencies too — `tsx` included, since `typescript`
-itself is a devDependency needed just to run the build — and the full repo (`src/` included) is
-on disk from the git clone. `db:migrate:prod` is used here anyway for consistency with local
-testing against Neon and because it doesn't depend on `tsx`'s runtime transpilation step.) If
-hPanel's Deploy Web App offers a **post-deploy command hook**, put this there instead of running
-it by hand after every deploy — check for that field; it wasn't confirmed to exist or not as of
-this writing.
+(`db:migrate:prod` = `node dist/db/migrate.cjs`, the bundled equivalent of the `tsx`-based
+`db:migrate` used in local dev — fully self-contained, same as `dist/server.cjs`, so it doesn't
+depend on `node_modules`/devDependencies being present at SSH time either.) If hPanel's Deploy Web
+App offers a **post-deploy command hook**, put this there instead of running it by hand after
+every deploy — check for that field; it wasn't confirmed to exist or not as of this writing.
 
 **⚠️ Uploaded files (lesson images & PDFs) — verify this before relying on it**: these are saved
 to disk under `<app root>/uploads/` (`images/`/`pdfs/` subfolders, see

@@ -644,6 +644,61 @@ idempotent regardless of the new root `.npmrc`) — no lost work, but worth nami
 mystery if it comes up again: temp files for destructive experiments belong in the scratchpad, not
 `/tmp`, specifically because `/tmp` isn't guaranteed to persist in this environment.
 
+## Incident — 2026-08-11: production 503s, `ERR_MODULE_NOT_FOUND: express` — root cause and fix
+
+First real live-deployment attempt on Hostinger crashed in a restart loop:
+`Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'express' imported from .../dist/app.js`.
+Owner diagnosed the root cause correctly: Hostinger's runtime only receives the configured
+Output directory (`dist/`) — it does **not** carry `node_modules/` along with it — so a plain
+`tsc` compile (which still `import`s dependencies from `node_modules` at runtime) was guaranteed
+to crash the instant any route touched an imported package.
+
+Owner's proposed fix: bundle with esbuild so `dist/` is fully self-contained. Implemented it, but
+this took two more real, empirically-caught fixes before it actually worked — bundling
+successfully (exit 0) was not proof it worked, same lesson as the `.npmrc` incident earlier this
+session:
+
+1. **Checked for native/binary dependencies first**, since those can't be bundled — found the
+   `.node` binary files across all of `node_modules` and confirmed none belong to any of
+   backend's 12 real dependencies (`bcryptjs` was deliberately chosen over `bcrypt` earlier this
+   project specifically to avoid this; `pg`'s native addon is a separate opt-in package never
+   installed here). Nothing needed to stay external.
+2. **First bundle attempt (`--format=esm`) crashed when actually run**: `Dynamic require of
+   "tty" is not supported`, from `debug` (pulled in transitively via Express/body-parser) doing a
+   dynamic `require()` that esbuild's CJS→ESM interop shim can't support — a known class of
+   esbuild+Express issue. Fixed by switching to `--format=cjs` with `.cjs` output filenames
+   (Node always treats `.cjs` as CommonJS regardless of `"type": "module"`, so the source stays
+   ES modules — dev/`tsx` completely unaffected, only the bundled *output* format changed).
+3. **That fix broke something else**, caught by esbuild's own warning, not a crash this time:
+   `"import.meta" is not available with the "cjs" output format and will be empty` for three
+   files that compute their own directory via `fileURLToPath(import.meta.url)` —
+   `config/env.ts`, `db/migrate.ts`, and **`middleware/upload.ts`** (the lesson image/PDF
+   upload storage path — a real runtime bug waiting to happen, not just noise, since these are
+   computed at module-load time). Fixed with an esbuild `--define`/`--banner` pair substituting
+   every `import.meta.url` with a CJS-native equivalent derived from each bundled file's own
+   `__filename` — correct per-file regardless of bundling depth, unlike a hardcoded relative
+   path would have been.
+
+**Verified for real** — copied `dist/`'s contents into a directory with zero `node_modules`
+anywhere in its parent chain (replicating Hostinger's actual runtime shape) and ran
+`node server.cjs` with production-style env vars: it started and served real working requests
+against Neon (`/api/health`, `/api/courses` returning real data, a JWT-protected route correctly
+401ing on a garbage token). Separately verified `db/migrate.cjs` (read and skip-applied all 14
+real migrations against Neon) and `db/seed.cjs` (clean skip-if-seeded run) in the *other* real
+layout that applies to them specifically — SSH access lands in the full git clone with
+`migrations/` sitting next to `dist/`, a different shape than the app-runner's dist-only
+isolation, and both needed checking since they're invoked differently. Also added `esbuild` as a
+real `backend` devDependency — it was only ever present transitively (via Vite) before, too
+fragile to depend on for a build step this critical.
+
+**Owner action needed, again — this is the second time this exact field has had to change**:
+Hostinger's **Entry file** field needs to be `dist/server.cjs`, not `dist/server.js` — the
+compiled output filename itself changed as part of this fix (`.cjs`, forced by the CJS-format
+requirement above). `DEPLOYMENT.md` section 1 has the full current values.
+
+Local dev (`npm run dev:backend`, `tsx watch` against source, never touches the bundled output)
+confirmed unaffected throughout — lint and both workspace builds clean.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel
