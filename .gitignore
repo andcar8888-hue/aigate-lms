@@ -15,3 +15,5 @@ coverage/
 # User-uploaded lesson images/PDFs — never committed, see DEPLOYMENT.md for
 # how these persist across deploys on the server.
 backend/uploads/
+*.sql
+*.dump
