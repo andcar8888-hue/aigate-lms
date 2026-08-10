@@ -15,7 +15,7 @@ export default function Hero() {
             Limited Launch Offer — Rs. 5,500 → Rs. 4,000
           </span>
           <h1 className="mt-4 max-w-xl bg-gradient-to-b from-white to-emerald-200 bg-clip-text text-3xl font-bold leading-tight text-transparent sm:text-4xl md:text-5xl">
-            Facebook, TikTok &amp; AI වලින් ඉගෙනගෙන Earn කරන්න හැමදේම එකම තැනක.
+            Facebook, TikTok &amp; AI ඉගෙනගෙන Earn කරන්න හැමදේම එකම තැනක.
           </h1>
           <p className="mt-5 max-w-xl text-base text-emerald-100/80 sm:text-lg">
             Facebook Monetization, TikTok Monetization, legitimate UK TikTok setup, AI Video
