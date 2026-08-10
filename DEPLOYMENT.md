@@ -51,12 +51,72 @@ redeploys never wipe it. Two things follow from that:
    not follow automatically — back up `BACKEND_APP_PATH/uploads/` yourself, or migrate to
    object storage (S3-compatible) at that point.
 
-### Database
+### Database — **decided: external managed Postgres, not MySQL**
 
-Hostinger's Node.js hosting doesn't include managed PostgreSQL — use Hostinger's own
-PostgreSQL/MySQL database feature if available on your plan, or an external managed Postgres
-(Neon, Supabase, Railway, etc. all have free/cheap tiers and work fine over the internet).
-Whichever you pick, put its connection string in `DATABASE_URL`.
+Hostinger's shared Node.js hosting plans only expose MySQL/MariaDB via hPanel → Databases, not
+managed PostgreSQL (confirmed against this account's hPanel; Postgres is only offered on
+Hostinger's VPS tier, not shared hosting). Two options were considered — switch the backend to
+MySQL, or keep Postgres and host it externally. **Decision: keep Postgres, host it externally**
+on a free managed provider (Neon or Supabase). Reasoning: this codebase has no ORM — every
+repository (`backend/src/services/*.repository.ts`) is raw `pg` SQL that leans on
+Postgres-specific features throughout (`UUID PRIMARY KEY DEFAULT gen_random_uuid()` in all 14
+migrations, `RETURNING` in every repository, `ON CONFLICT ... DO UPDATE` for upserts, a `CHECK`
+constraint on `lessons`, `$1`/`$2` positional placeholders). None of that has a MySQL equivalent
+without a manual rewrite of the schema and every query — meaningfully riskier, this close to
+launch, than pointing `DATABASE_URL` at an external host. Hostinger only ever runs the Node app;
+it was never going to run the database itself either way once this decision was made.
+
+**Setting up a free Neon Postgres project** (Supabase steps are equivalent — see below):
+
+1. Sign up at [neon.tech](https://neon.tech), create a new project. Pick a region close to
+   wherever the Hostinger app is hosted, to minimize the extra network hop's latency.
+2. Neon's dashboard gives you a connection string that already looks like:
+   `postgresql://<user>:<password>@<host>.neon.tech/<dbname>?sslmode=require` — use the **direct**
+   one (no `-pooler` in the hostname — see the pooled vs. direct note below for why) as
+   `DATABASE_URL` (hPanel Node.js App env vars for production, `.env` for local testing against
+   it). The `?sslmode=require` is already included by Neon; don't strip it.
+3. Run migrations against it once: `DATABASE_URL='<neon-connection-string>' npm run db:migrate --workspace backend`.
+4. If you want an initial admin seeded on the remote DB too:
+   `DATABASE_URL='<neon-connection-string>' ADMIN_SEED_EMAIL=... ADMIN_SEED_PASSWORD=... npm run db:seed --workspace backend`.
+
+**Supabase instead**: Project Settings → Database → Connection string → URI. Supabase's URI also
+includes `sslmode=require` by default. Same `db:migrate`/`db:seed` steps as above; the
+pooled-vs-direct recommendation right below applies the same way to Supabase's pgBouncer/pooler
+endpoint.
+
+**Pooled vs. direct connection string — use direct, including in production**: Neon (and
+Supabase) both give you two connection strings — a direct one straight to Postgres, and a pooled
+one that routes through PgBouncer (hostname contains `-pooler`). Neon's own docs recommend the
+pooled endpoint for serverless/edge functions that open a fresh connection per invocation, since
+PgBouncer keeps those from exhausting Postgres's connection limit under bursty concurrency. **This
+backend isn't that shape of workload**: `backend/src/db/pool.ts` opens one `pg.Pool` (default max
+10 connections, never overridden) when the Node process starts, and that same small, long-lived
+pool is reused for the life of the process — it looks nothing like a swarm of short-lived
+serverless invocations. Hostinger's Node.js hosting runs a single persistent process too, not an
+autoscaling function fleet, so there's no risk of this app exhausting Neon's direct connection
+cap the way the pooled endpoint is designed to protect against.
+
+This was confirmed as more than theoretical during the migration to Neon: the pooled connection
+string threw `relation does not exist` errors immediately after running migrations against it,
+while the direct connection string queried the newly-migrated schema correctly right away — a
+known class of PgBouncer/pooler quirk (transaction-mode pooling and schema-catalog visibility
+don't always line up cleanly right after DDL). Layering an app-level pool (`pg.Pool`) on top of a
+pooler-level pool (PgBouncer) is redundant for a workload like this one, and this incident is a
+concrete example of the kind of inconsistency that redundancy can introduce. **Use the direct
+(non-`-pooler`) connection string for `DATABASE_URL` in production, not just for one-off
+migration/seed runs.** Revisit this only if the deployment shape changes — e.g. splitting the
+backend into serverless functions, or running many horizontally-scaled Node instances each with
+their own `pg.Pool`, where the combined connection count could actually approach Neon's direct
+connection limit.
+
+**SSL is enforced in code, not just relied on from the URL string**: `backend/src/db/pool.ts`
+checks the hostname in `DATABASE_URL` — `localhost`/`127.0.0.1` connects without SSL (matches
+the local dev Postgres setup below, which has no TLS listener and would reject a forced SSL
+handshake), anything else forces `ssl: { rejectUnauthorized: true }` (full certificate
+validation against Node's trusted CA store — both Neon and Supabase use publicly-trusted certs,
+so this doesn't need a custom CA bundle). This means the app enforces a verified TLS connection
+to any remote host even if a pasted connection string is ever missing `sslmode=require`, rather
+than silently connecting in plaintext.
 
 ### Frontend (static site)
 

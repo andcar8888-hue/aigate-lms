@@ -477,10 +477,58 @@ zero `history.pushState` calls (no double-navigation). Clicking the arrow icon c
 `history.pushState` calls (the card's own click never fired underneath it). Frontend lints and
 builds clean.
 
+## Decision — 2026-08-11: database hosting — external managed Postgres, not MySQL
+
+Owner checked hPanel → Databases on the actual Hostinger account: only MySQL/MariaDB is offered,
+confirming Postgres isn't available on this shared Node.js hosting plan (VPS-only on Hostinger).
+Two options were on the table — port the backend to MySQL, or keep Postgres hosted externally
+(Neon/Supabase/Railway) and just point `DATABASE_URL` at it, since Hostinger only runs the Node
+process either way.
+
+Assessed the actual rework cost of a MySQL port before recommending, rather than guessing: this
+codebase has no ORM (no Prisma/Drizzle/Sequelize — confirmed via `backend/package.json`, `pg` is
+the only DB dependency), so there's no dialect-abstraction layer to lean on. Every one of the 14
+migrations uses `UUID PRIMARY KEY DEFAULT gen_random_uuid()` (no MySQL equivalent — would need
+`CHAR(36)` + app-generated UUIDs across every table and FK), all 8 repository files
+(`backend/src/services/*.repository.ts`) use `RETURNING` (no MySQL equivalent — every write
+needs rewriting as write-then-separate-`SELECT`), `lessonProgress.repository.ts` and the seed
+script use `ON CONFLICT ... DO UPDATE` (MySQL's `ON DUPLICATE KEY UPDATE` is different syntax),
+`lessons` has a Postgres `CHECK` constraint, and every query uses `pg`'s native `$1`/`$2`
+placeholder style (`mysql2` uses `?`). A MySQL port would be a manual rewrite of the schema and
+every query, not a config change — decided against it on that basis, this close to launch.
+
+**Decision: keep Postgres, hosted externally on Neon** (owner is setting up the free-tier
+project). What this took on the code side:
+- `backend/src/db/pool.ts`: SSL was previously unconfigured entirely — fine for local dev's
+  trust-auth Postgres (no TLS listener at all), but would silently attempt a plaintext connection
+  to a remote host that requires TLS. Now checks `DATABASE_URL`'s hostname: `localhost`/
+  `127.0.0.1` connects without SSL (unchanged local dev behavior — confirmed still connects via a
+  direct smoke-test query against the local dev DB after the change), anything else forces
+  `ssl: { rejectUnauthorized: true }` — full certificate validation against Node's trusted CA
+  store, appropriate since Neon/Supabase both use publicly-trusted certs rather than self-signed
+  ones, so no custom CA bundle is needed. This enforces a verified TLS connection to any remote
+  host even if a pasted connection string is ever missing `?sslmode=require`, rather than relying
+  solely on that query parameter being present (`pg`'s own connection-string parser does honor
+  `sslmode=require` automatically, but that's a weaker guarantee than enforcing it in code, and
+  `sslmode=require` alone doesn't validate the certificate the way `rejectUnauthorized: true`
+  does).
+- No schema, migration, or repository changes — the owner was explicit about this, and there was
+  no reason to touch Postgres-native code once MySQL was ruled out.
+- `DEPLOYMENT.md`'s Database section rewritten with the decision, the reasoning above, and exact
+  step-by-step Neon setup instructions (also covers Supabase as an equivalent alternative,
+  including the direct-vs-pooler connection string distinction for running migrations).
+  `.env.example`'s `DATABASE_URL` comment updated to point at the same guidance.
+
+Next: owner is creating the Neon project and will hand over the connection string to actually
+point production `DATABASE_URL` at it and run `db:migrate`/`db:seed` against it for real — not
+yet done, since the project doesn't exist yet as of this entry.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel
-   "Setup Node.js App"). Deployment (Phase 8) targets this, not a VPS.
+   "Setup Node.js App"). Deployment (Phase 8) targets this, not a VPS. Database hosting is
+   external (Neon) since this plan only offers MySQL, not Postgres — see the Decision entry
+   above.
 2. ~~**Tutor LMS version**~~ — Moot. Courses no longer touch WordPress at all (see the
    architecture-change note above).
 3. **"Master Prompt Collection"** — Not yet decided by owner. Building as its own
@@ -635,9 +683,9 @@ Everything Claude Code can do without credentials or decisions only the owner ca
 done. What's left, in rough priority order:
 
 1. **Hostinger + GitHub Actions setup** for Phase 8's CI/CD to actually deploy — see
-   `DEPLOYMENT.md` for the full one-time checklist (hPanel Node.js App, SSH keys, database,
-   GitHub secrets/variables). The workflow itself is done and tested locally; only the live
-   credentials are missing.
+   `DEPLOYMENT.md` for the full one-time checklist (hPanel Node.js App, SSH keys, the Neon
+   Postgres project — in progress, see the Decision entry above — GitHub secrets/variables).
+   The workflow itself is done and tested locally; only the live credentials are missing.
 2. **Confirm the Master Prompt Collection's real content shape** (open question #3) — currently
    a generic title/content/category placeholder model.
 3. **Rotate the WordPress admin password** (flagged in `README-START-HERE.md` step 6) if not
