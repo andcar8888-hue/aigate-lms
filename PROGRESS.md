@@ -269,6 +269,72 @@ the hero card, which read as too close to black — changed the gradient from
 `from-brand-600 to-brand-800`, a noticeably more vibrant emerald while keeping enough depth for
 the white heading text to stay readable.
 
+## Feature — 2026-08-10: shadcn/ui + Spline 3D hero (reversal of the earlier "no dependencies" call)
+
+Earlier the same day, the owner had explicitly declined a pasted shadcn/Next.js/Spline 3D
+component as a hero reference — this project had (and mostly still has) a deliberate
+zero-extra-dependency approach, and the owner chose a plain-CSS/React reimplementation instead
+(see the "hero as emerald spotlight card" entry above). The owner then came back with the exact
+same component, this time far more explicit and detailed (real Sinhala marketing copy already
+written, the literal Spline scene URL, "keep the component structure... exactly as specified...
+do not swap it for anything else") — a deliberate, unambiguous reversal, not a repeat of the
+earlier ambiguous paste. Built it as specified rather than re-raising the same objection twice.
+
+What this took:
+- **shadcn/ui conventions, added manually rather than via the interactive CLI** (which needs a
+  TTY and would prompt for choices — not viable non-interactively, and riskier than just writing
+  the files it would have generated): `components.json`, `src/lib/utils.ts` (the `cn()` helper,
+  `clsx` + `tailwind-merge`), and a `@/*` → `./src/*` path alias added to both
+  `tsconfig.app.json` and `vite.config.ts` (via `fileURLToPath(new URL(...))`, the
+  ESM-safe pattern since this is a `"type": "module"` package — plain `__dirname` isn't
+  available). `src/components/ui/` now holds `card.tsx` (the standard unmodified shadcn Card),
+  `splite.tsx`, and `spotlight.tsx` — all three created verbatim from the owner's spec, with two
+  narrow, justified exceptions: dropped the `'use client'` directives (a Next.js App Router
+  no-op in a Vite app — meaningless here, not a functional change) and removed the `fill` prop
+  from the `<Spotlight>` usage in `Hero.tsx` (the reference demo passes `fill="white"`, but
+  `SpotlightProps` never actually declares or uses a `fill` prop — it's dead in the original
+  too, just not caught there because it wasn't typechecked as strictly; this codebase's
+  `noUnusedLocals`/strict TS setup surfaced it as a real compile error).
+- New dependencies (versions confirmed via `npm view` before installing, per this project's
+  established practice of never guessing): `@splinetool/react-spline@4.1.0`,
+  `@splinetool/runtime@1.12.98`, `framer-motion@13.0.0`, `clsx@2.1.1`, `tailwind-merge@3.6.0`.
+- New `src/components/home/Hero.tsx`: a full-viewport (`min-h-screen md:h-screen`) `Card` with
+  the emerald background the owner asked for (`bg-brand-950`, this codebase's own darkest
+  logo-sampled green, rather than Tailwind's generic stock `emerald-950` token — matches "the
+  site's existing brand emerald" more literally than a same-named-but-different built-in color
+  would), the mouse-tracking `Spotlight` glow, the exact Sinhala headline/body copy and "Limited
+  Launch Offer" pricing badge the owner supplied, a "Courses බලන්න" CTA linking to `#courses`,
+  and the Spline scene at the owner's exact URL
+  (`https://prod.spline.design/kZDDjO5HuC9GJUM2/scene.splinecode`) on the right half. This
+  **replaces** the previous "emerald spotlight card" hero built earlier the same day — keeping
+  both would have put two different headlines/CTAs stacked on top of each other.
+- Wired in as the first thing in `HomePage.tsx`, above the course grid.
+- One real bug found and fixed during mobile testing: `Spotlight`'s own `useEffect` forcibly
+  sets `parent.style.overflow = 'hidden'` via JS (independent of any Tailwind class), so a fixed
+  `h-screen` clipped the Spline scene on narrow viewports once the (longer, wrapping) Sinhala
+  text pushed the natural content height past one mobile viewport. Fixed by using
+  `min-h-screen` on mobile and only switching to a hard `h-screen` at the `md:` breakpoint —
+  `min-height` doesn't establish a definite height, so the `h-full` children fall back to
+  content-based sizing on mobile (per CSS spec) while still getting the fixed-height flex
+  layout needed on desktop.
+
+**Bundle size, flagged transparently rather than silently accepted**: the Spline runtime pulls
+in its own physics/gaussian-splat/opentype dependencies — the production build now has a
+~2MB/585KB-gzipped `react-spline` chunk and a ~2MB/727KB-gzipped `physics` chunk. Both are
+lazy-loaded (the `splite.tsx` component wraps the `Spline` import in `React.lazy` + `Suspense`,
+exactly as specified), so they don't block the initial page paint, but they will download
+immediately once the home page mounts, since the Hero isn't behind any additional gate. This is
+an inherent cost of the 3D scene the owner explicitly asked to keep, not an implementation
+shortcut — worth knowing before a Lighthouse pass.
+
+Verified in-browser: the 3D scene loads and renders, the Sinhala headline/body/badge/button text
+displays correctly with no encoding issues, the spotlight's hover state was confirmed to toggle
+correctly on a dispatched `mouseenter`/`mousemove` (its position uses a physics spring that
+animates over real frames, which a synchronous test script can't fully observe — the opacity/
+hover-boolean state change, which is instant, was checked directly instead), and both desktop
+and mobile widths render without the clipping bug described above. Frontend builds and lints
+clean.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel
