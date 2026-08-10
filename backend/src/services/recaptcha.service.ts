@@ -21,5 +21,8 @@ export async function verifyRecaptcha(token: string, remoteIp?: string): Promise
     },
   });
 
+  // TEMPORARY debug log — remove once the real siteverify response is confirmed.
+  console.log('[recaptcha] siteverify response:', data);
+
   return Boolean(data.success) && (data.score === undefined || data.score >= MIN_SCORE);
 }
