@@ -1,7 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { useAuth } from '../hooks/useAuth';
 import { apiClient, toUploadUrl } from '../lib/apiClient';
 import VideoPlayer from '../components/VideoPlayer';
 import type { VideoSession } from '../types/lesson';
@@ -12,7 +11,6 @@ interface ProgressResponse {
 
 export default function LessonPlayerPage() {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
   const lessonId = id as string;
 
   const sessionQuery = useQuery({
@@ -90,7 +88,7 @@ export default function LessonPlayerPage() {
 
             <VideoPlayer
               youtubeId={session.youtubeId}
-              watermarkLabel={user?.email ?? ''}
+              watermarkLabel="aigateacademy.com"
               initialSeekSeconds={progressQuery.data?.position_seconds ?? 0}
               onProgress={handleProgress}
             />

@@ -728,6 +728,34 @@ backend app was created — almost certainly not the frontend's real deployed do
 it's updated on Hostinger's backend env vars to match, the deployed frontend's requests will be
 blocked by the browser's CORS policy even though the backend itself is reachable and healthy.
 
+## Fix — 2026-08-11: mobile nav menu, video watermark text
+
+Two live-site issues: the header had no mobile navigation at all (the nav links were `hidden
+sm:flex`, only ever shown at desktop widths, no fallback), and the lesson video player's
+watermark showed the logged-in student's email — the owner wanted a fixed `aigateacademy.com`
+string instead, since the site is going out to real students now.
+
+**Mobile nav** (`Header.tsx`): added a hamburger toggle (`sm:hidden`, SVG hamburger/X swap driven
+by local `mobileOpen` state) and a dropdown panel below the header bar containing the same
+conditional links as the desktop nav (Home, Dashboard/Master Prompt Collection/Admin gated on
+`user`/role exactly like desktop already does, Contact) plus the profile link and Login/Log out —
+previously only visible via `hidden ... sm:inline` on desktop. Every link closes the menu on
+click (`onClick={closeMobileMenu}`), including the logout button. Verified in-browser at both
+375px and 414px, logged out and logged in as admin: hamburger appears only below the `sm`
+breakpoint (desktop nav confirmed `display: none` there), opens with the exact expected link set
+per auth state, a link click both navigates (confirmed via `location.pathname`) and auto-closes
+the menu, and the X-icon toggle closes it independently of a link click.
+
+**Watermark text**: `LessonPlayerPage.tsx` passed `watermarkLabel={user?.email ?? ''}` to
+`VideoPlayer` — changed to the static string `"aigateacademy.com"`. `user` became unused in that
+file as a result (it was only ever read for this one prop) — removed the now-dead
+`useAuth`/`user` destructure rather than leaving an unused import. `VideoPlayer.tsx` itself
+(positioning, opacity, the periodic drift animation) untouched, exactly as asked — only the text
+content changed. Verified in-browser: opened a real lesson, confirmed the watermark renders
+`aigateacademy.com` instead of the admin's email.
+
+Frontend lints and builds clean.
+
 ## Open questions — status
 
 1. **Hostinger plan type** — Shared hosting plan with the Node.js hosting feature (hPanel
